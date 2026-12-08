@@ -46,7 +46,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const { user, isAuthenticated, isLoading, logout } = useAuthStore();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [notifCount, setNotifCount] = useState(3);
+  const [notifCount, setNotifCount] = useState(0);
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -64,8 +64,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       .then((r) => r.json())
       .then((d) => {
         if (d.success && Array.isArray(d.notifications)) {
-          const unread = d.notifications.filter((n: any) => !n.read && !n.isRead).length;
-          setNotifCount(unread > 0 ? unread : 3);
+          const unread = typeof d.unreadCount === 'number' ? d.unreadCount : d.notifications.filter((n: any) => !n.read && !n.isRead).length;
+          setNotifCount(unread > 0 ? unread : 0);
         }
       })
       .catch(() => {});

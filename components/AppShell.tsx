@@ -19,7 +19,10 @@ const authRoutes = new Set([
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const checkAuth = useAuthStore((state) => state.checkAuth);
-  const hideChrome = pathname ? authRoutes.has(pathname) : false;
+  // /dashboard has its own header + sidebar, so hide the public chrome there
+  const hideChrome = pathname
+    ? authRoutes.has(pathname) || pathname.startsWith('/dashboard')
+    : false;
 
   useEffect(() => {
     checkAuth();

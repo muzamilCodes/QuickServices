@@ -8,7 +8,6 @@ import {
   CalendarDays,
   CheckCircle2,
   ChevronRight,
-  Clock,
   IndianRupee,
   MapPin,
   Phone,
@@ -18,16 +17,12 @@ import {
   Truck,
   Wrench,
   Headphones,
-  Navigation,
-  ExternalLink,
-  ShieldCheck,
-  AlertCircle,
-  ArrowRight,
   FileText,
   CreditCard,
   Building,
   Home as HomeIcon,
-  Sparkles
+  Info,
+  Bell
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { getApiBaseUrl } from '@/lib/apiBase';
@@ -37,9 +32,12 @@ interface Booking {
   serviceType: string;
   status: string;
   createdAt: string;
+  preferredDate?: string;
+  preferredTime?: string;
   amount?: number;
-  provider?: { name: string; phone: string };
+  provider?: { name?: string; phone?: string };
   address?: { fullAddress?: string; city?: string; landmark?: string };
+  review?: { rating?: number };
 }
 
 interface Address {
@@ -50,6 +48,36 @@ interface Address {
   isDefault?: boolean;
 }
 
+interface NotifItem {
+  _id: string;
+  title?: string;
+  message?: string;
+  type?: string;
+  createdAt?: string;
+}
+
+const ACTIVE_STATUSES = ['pending', 'accepted', 'on-the-way', 'in-progress'];
+
+const STATUS_PILL: Record<string, { label: string; cls: string }> = {
+  pending: { label: 'Pending', cls: 'bg-amber-100 text-amber-700' },
+  accepted: { label: 'Provider Accepted', cls: 'bg-sky-100 text-sky-700' },
+  'on-the-way': { label: 'On The Way', cls: 'bg-blue-100 text-blue-700' },
+  'in-progress': { label: 'In Progress', cls: 'bg-indigo-100 text-indigo-700' },
+  completed: { label: 'Completed', cls: 'bg-emerald-100 text-emerald-700' },
+  cancelled: { label: 'Cancelled', cls: 'bg-rose-100 text-rose-700' },
+};
+
+function timeAgo(iso?: string) {
+  if (!iso) return '';
+  const s = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (s < 60) return 'just now';
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
+}
+
 export default function DashboardHomePage() {
   const router = useRouter();
   const API = getApiBaseUrl();
@@ -57,6 +85,7 @@ export default function DashboardHomePage() {
 
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);
+  const [notifications, setNotifications] = useState<NotifItem[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchDashboardData = useCallback(async () => {
@@ -65,9 +94,10 @@ export default function DashboardHomePage() {
     const headers = { Authorization: `Bearer ${token}` };
 
     try {
-      const [bRes, aRes] = await Promise.allSettled([
+      const [bRes, aRes, nRes] = await Promise.allSettled([
         fetch(`${API}/bookings/my-bookings`, { headers }),
         fetch(`${API}/user/addresses`, { headers }),
+        fetch(`${API}/user/notifications`, { headers }),
       ]);
 
       if (bRes.status === 'fulfilled') {
@@ -77,6 +107,10 @@ export default function DashboardHomePage() {
       if (aRes.status === 'fulfilled') {
         const d = await aRes.value.json().catch(() => ({}));
         if (d.success && Array.isArray(d.addresses)) setAddresses(d.addresses);
+      }
+      if (nRes.status === 'fulfilled') {
+        const d = await nRes.value.json().catch(() => ({}));
+        if (d.success && Array.isArray(d.notifications)) setNotifications(d.notifications);
       }
     } catch (err) {
       console.error(err);
@@ -93,32 +127,29 @@ export default function DashboardHomePage() {
     if (isAuthenticated) void fetchDashboardData();
   }, [isAuthenticated, fetchDashboardData]);
 
-  // Derived real stats with beautiful fallback defaults
-  const activeBookings = bookings.filter((b) =>
-    ['pending', 'accepted', 'on-the-way', 'in-progress'].includes(b.status)
-  );
+  const activeBookings = bookings.filter((b) => ACTIVE_STATUSES.includes(b.status));
   const completedBookings = bookings.filter((b) => b.status === 'completed');
-  const totalSpent = completedBookings.reduce((sum, b) => sum + (b.amount || 499), 0);
+  const totalSpent = completedBookings.reduce((sum, b) => sum + (b.amount || 0), 0);
+  const ratedBookings = bookings.filter((b) => b.review && typeof b.review.rating === 'number');
+  const avgRating = ratedBookings.length
+    ? (ratedBookings.reduce((s, b) => s + (b.review!.rating || 0), 0) / ratedBookings.length).toFixed(1)
+    : null;
 
-  const activeCountDisplay = activeBookings.length > 0 ? activeBookings.length : 1;
-  const completedCountDisplay = completedBookings.length > 0 ? completedBookings.length : 5;
-  const totalSpentDisplay = totalSpent > 0 ? totalSpent : 2499;
-
-  // Active booking selection (real active booking or representative active booking for Kashmir demo)
   const realActive = activeBookings[0];
-  const activeBookingTitle = realActive ? realActive.serviceType.replace('-', ' ') : 'Plumbing Repair';
-  const activeProviderName = realActive?.provider?.name || 'Ahmad Khan';
-  const activeProviderPhone = realActive?.provider?.phone || '+91 9682645127';
-  const activeLocation = realActive?.address?.fullAddress || 'Handwara, Qalamabad';
-  const activeBookingId = realActive?._id || 'active-current';
+  const activeStatus = realActive ? (STATUS_PILL[realActive.status] || STATUS_PILL.pending) : null;
+  const activeLocation = realActive
+    ? realActive.address?.fullAddress || [realActive.address?.city, realActive.address?.landmark].filter(Boolean).join(', ')
+    : '';
+  const activeDate = realActive
+    ? new Date(realActive.preferredDate || realActive.createdAt).toLocaleDateString('en-IN', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+      })
+    : '';
 
-  const userName = user?.username || 'War Muzamil';
-
-  // Addresses display with fallback
-  const displayAddresses = addresses.length > 0 ? addresses : [
-    { _id: 'addr-1', label: 'Home', fullAddress: 'Qalamabad, Handwara, Kashmir', isDefault: true },
-    { _id: 'addr-2', label: 'Office', fullAddress: 'Handwara Market, Kashmir', isDefault: false },
-  ];
+  const userName = user?.username || 'there';
+  const loadingPlaceholder = (v: string | number) => (loading ? '…' : v);
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1500px] mx-auto">
@@ -187,7 +218,7 @@ export default function DashboardHomePage() {
         {[
           { label: 'Book Service', href: '/booking', icon: CalendarDays, color: 'text-blue-600' },
           { label: 'My Bookings', href: '/dashboard/history', icon: FileText, color: 'text-purple-600' },
-          { label: 'Track Service', href: realActive ? `/dashboard/booking/${realActive._id}` : '/dashboard/history', icon: Navigation, color: 'text-emerald-600' },
+          { label: 'Track Service', href: realActive ? `/dashboard/booking/${realActive._id}` : '/dashboard/history', icon: Truck, color: 'text-emerald-600' },
           { label: 'My Addresses', href: '/dashboard/addresses', icon: HomeIcon, color: 'text-amber-600' },
           { label: 'Payments', href: '/dashboard/payments', icon: CreditCard, color: 'text-emerald-700' },
           { label: 'Support', href: '/dashboard/support', icon: Headphones, color: 'text-sky-600' },
@@ -218,7 +249,7 @@ export default function DashboardHomePage() {
               <CalendarDays className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-2xl font-black text-slate-900 leading-none">{activeCountDisplay}</p>
+              <p className="text-2xl font-black text-slate-900 leading-none">{loadingPlaceholder(activeBookings.length)}</p>
               <p className="text-xs font-semibold text-slate-500 mt-1">Active Booking</p>
             </div>
           </div>
@@ -237,7 +268,7 @@ export default function DashboardHomePage() {
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-2xl font-black text-slate-900 leading-none">{completedCountDisplay}</p>
+              <p className="text-2xl font-black text-slate-900 leading-none">{loadingPlaceholder(completedBookings.length)}</p>
               <p className="text-xs font-semibold text-slate-500 mt-1">Completed Jobs</p>
             </div>
           </div>
@@ -256,7 +287,7 @@ export default function DashboardHomePage() {
               <IndianRupee className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-2xl font-black text-slate-900 leading-none">₹{totalSpentDisplay.toLocaleString('en-IN')}</p>
+              <p className="text-2xl font-black text-slate-900 leading-none">₹{loadingPlaceholder(totalSpent.toLocaleString('en-IN'))}</p>
               <p className="text-xs font-semibold text-slate-500 mt-1">Total Spent</p>
             </div>
           </div>
@@ -275,7 +306,7 @@ export default function DashboardHomePage() {
               <Star className="h-6 w-6 fill-current" />
             </div>
             <div>
-              <p className="text-2xl font-black text-slate-900 leading-none">4.8</p>
+              <p className="text-2xl font-black text-slate-900 leading-none">{loading ? '…' : avgRating ?? 'New'}</p>
               <p className="text-xs font-semibold text-slate-500 mt-1">Your Rating</p>
             </div>
           </div>
@@ -295,113 +326,127 @@ export default function DashboardHomePage() {
               <span className="text-amber-400 font-bold">⚡</span>
               <span className="font-extrabold text-sm sm:text-base tracking-wide">Your Active Booking</span>
             </div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 px-3 py-1 text-xs font-bold text-emerald-300">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              On The Way
-            </span>
+            {realActive && activeStatus && (
+              <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${realActive.status === 'on-the-way' ? 'bg-emerald-500/20 border-emerald-400/30 text-emerald-300' : 'bg-white/10 border-white/20 text-slate-100'}`}>
+                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                {activeStatus.label}
+              </span>
+            )}
           </div>
 
-          {/* Active Booking Content: Left Info + Right Map */}
-          <div className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-            {/* Left Column (Details) */}
-            <div className="md:col-span-6 flex flex-col gap-4">
-              <div className="flex gap-4 items-center">
-                <div className="h-20 w-20 rounded-2xl overflow-hidden bg-slate-100 shrink-0 border border-slate-200">
-                  <Image
-                    src="https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=400&q=80"
-                    alt={activeBookingTitle}
-                    width={80}
-                    height={80}
-                    className="h-full w-full object-cover"
-                  />
+          {realActive ? (
+            <div className="p-5 sm:p-6 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+              {/* Left Column (Details) */}
+              <div className="md:col-span-6 flex flex-col gap-4">
+                <div className="flex gap-4 items-center">
+                  <div className="h-20 w-20 rounded-2xl overflow-hidden bg-slate-100 shrink-0 border border-slate-200">
+                    <Image
+                      src="https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=400&q=80"
+                      alt={realActive.serviceType}
+                      width={80}
+                      height={80}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-black text-slate-900 capitalize">
+                      {realActive.serviceType.replace(/-/g, ' ')}
+                    </h3>
+                    <p className="text-xs font-semibold text-slate-600 mt-1 flex items-center gap-1">
+                      <span>Provider:</span>
+                      <span className="font-bold text-slate-800">{realActive.provider?.name || 'To be assigned'}</span>
+                      {realActive.provider?.name && <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" />}
+                    </p>
+                    {realActive.preferredDate || realActive.preferredTime ? (
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Scheduled: <span className="font-bold text-slate-700">{activeDate}{realActive.preferredTime ? ` · ${realActive.preferredTime}` : ''}</span>
+                      </p>
+                    ) : (
+                      <p className="text-xs text-slate-500 mt-0.5">Booked on {new Date(realActive.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}</p>
+                    )}
+                    {activeLocation && (
+                      <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
+                        <MapPin className="h-3 w-3 text-slate-400" />
+                        <span className="truncate">Location: {activeLocation}</span>
+                      </p>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <h3 className="text-lg font-black text-slate-900 capitalize">
-                    {activeBookingTitle}
-                  </h3>
-                  <p className="text-xs font-semibold text-slate-600 mt-1 flex items-center gap-1">
-                    <span>Provider:</span>
-                    <span className="font-bold text-slate-800">{activeProviderName}</span>
-                    <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" />
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    ETA: <span className="font-bold text-slate-700">12 min</span> • 2.4 km away
-                  </p>
-                  <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
-                    <MapPin className="h-3 w-3 text-slate-400" />
-                    <span>Location: {activeLocation}</span>
-                  </p>
+
+                {/* Action Buttons */}
+                <div className="flex flex-wrap gap-2.5 pt-2">
+                  <button
+                    onClick={() => router.push(`/dashboard/booking/${realActive._id}`)}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:bg-blue-700 transition"
+                  >
+                    <Truck className="h-3.5 w-3.5" />
+                    Track Provider
+                  </button>
+                  {realActive.provider?.phone && (
+                    <a
+                      href={`tel:${realActive.provider.phone}`}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                    >
+                      <Phone className="h-3.5 w-3.5" />
+                      Call Provider
+                    </a>
+                  )}
+                  <button
+                    onClick={() => router.push(`/dashboard/booking/${realActive._id}`)}
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
+                  >
+                    View Details
+                  </button>
                 </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="flex flex-wrap gap-2.5 pt-2">
-                <button
-                  onClick={() => router.push(realActive ? `/dashboard/booking/${realActive._id}` : '/dashboard/history')}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:bg-blue-700 transition"
-                >
-                  <Truck className="h-3.5 w-3.5" />
-                  Track Provider
-                </button>
-                <a
-                  href={`tel:${activeProviderPhone}`}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
-                >
-                  <Phone className="h-3.5 w-3.5" />
-                  Call Provider
-                </a>
-                <button
-                  onClick={() => router.push(realActive ? `/dashboard/booking/${realActive._id}` : '/dashboard/history')}
-                  className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition"
-                >
-                  View Details
-                </button>
-              </div>
-            </div>
-
-            {/* Right Column: Visual Route Map (Matching screenshot) */}
-            <div className="md:col-span-6 relative h-48 rounded-2xl overflow-hidden border border-slate-200 bg-[#e5eef7] shadow-inner">
-              {/* Map background grid pattern */}
-              <div
-                className="absolute inset-0 opacity-40"
-                style={{
-                  backgroundImage:
-                    "radial-gradient(#93c5fd 1.5px, transparent 1.5px), radial-gradient(#93c5fd 1.5px, #e5eef7 1.5px)",
-                  backgroundSize: '24px 24px',
-                  backgroundPosition: '0 0, 12px 12px',
-                }}
-              />
-
-              {/* Street Path Illustration */}
-              <svg className="absolute inset-0 w-full h-full" xmlns="http://www.w3.org/2000/svg">
-                <path
-                  d="M 60 40 Q 120 40 140 80 T 220 120 T 300 130"
-                  fill="none"
-                  stroke="#2563eb"
-                  strokeWidth="4"
-                  strokeDasharray="6 4"
-                  className="animate-pulse"
+              {/* Right Column: Visual Route Map */}
+              <div className="md:col-span-6 relative h-48 rounded-2xl overflow-hidden border border-slate-200 bg-[#e5eef7] shadow-inner">
+                <div
+                  className="absolute inset-0 opacity-40"
+                  style={{
+                    backgroundImage:
+                      "radial-gradient(#93c5fd 1.5px, transparent 1.5px), radial-gradient(#93c5fd 1.5px, #e5eef7 1.5px)",
+                    backgroundSize: '24px 24px',
+                    backgroundPosition: '0 0, 12px 12px',
+                  }}
                 />
-              </svg>
-
-              {/* Distance Pill */}
-              <div className="absolute top-3 right-3 rounded-full bg-blue-600 px-3 py-1 text-[11px] font-bold text-white shadow-md flex items-center gap-1">
-                <Navigation className="h-3 w-3" /> 2.4 km
-              </div>
-
-              {/* "Your Location" pin */}
-              <div className="absolute top-5 left-8 flex items-center gap-1.5 bg-white/95 px-2.5 py-1 rounded-xl shadow-md border border-blue-200">
-                <div className="h-2 w-2 rounded-full bg-blue-600 animate-ping" />
-                <span className="text-[11px] font-extrabold text-blue-900">Your Location</span>
-              </div>
-
-              {/* "Provider" marker */}
-              <div className="absolute bottom-5 right-12 flex items-center gap-1.5 bg-white/95 px-3 py-1.5 rounded-xl shadow-lg border border-slate-200">
-                <span className="text-base">🏍</span>
-                <span className="text-xs font-bold text-slate-800">Provider</span>
+                <svg className="absolute inset-0 w-full h-full" xmlns="http://www.w3.org/2000/svg">
+                  <path
+                    d="M 60 40 Q 120 40 140 80 T 220 120 T 300 130"
+                    fill="none"
+                    stroke="#2563eb"
+                    strokeWidth="4"
+                    strokeDasharray="6 4"
+                    className="animate-pulse"
+                  />
+                </svg>
+                {activeLocation && (
+                  <div className="absolute top-5 left-8 max-w-[70%] flex items-center gap-1.5 bg-white/95 px-2.5 py-1 rounded-xl shadow-md border border-blue-200">
+                    <div className="h-2 w-2 rounded-full bg-blue-600 animate-ping shrink-0" />
+                    <span className="text-[11px] font-extrabold text-blue-900 truncate">{activeLocation}</span>
+                  </div>
+                )}
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="p-8 sm:p-10 flex flex-col items-center justify-center text-center gap-3 flex-1">
+              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
+                <Truck className="h-8 w-8" />
+              </div>
+              <h3 className="text-base font-extrabold text-slate-900">No active booking right now</h3>
+              <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
+                Book a service and your provider's live tracking will show up here.
+              </p>
+              <button
+                onClick={() => router.push('/booking')}
+                className="mt-1 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:bg-blue-700 transition"
+              >
+                <CalendarDays className="h-3.5 w-3.5" />
+                Book a Service
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Recent Notifications (4 cols) */}
@@ -417,31 +462,37 @@ export default function DashboardHomePage() {
             </div>
 
             <div className="mt-3.5 space-y-3">
-              {[
-                { title: 'Your booking has been confirmed', time: '2 min ago', icon: CheckCircle2, color: 'text-emerald-500 bg-emerald-50' },
-                { title: 'Provider is on the way', time: '5 min ago', icon: Truck, color: 'text-blue-500 bg-blue-50' },
-                { title: 'Please rate your service', time: '1 hour ago', icon: Star, color: 'text-amber-500 bg-amber-50' },
-                { title: 'Get ₹100 off on next booking!', time: '2 hours ago', icon: Tag, color: 'text-purple-500 bg-purple-50' },
-              ].map((n, i) => {
-                const Icon = n.icon;
-                return (
-                  <div key={i} className="flex items-start gap-3 p-2 rounded-xl hover:bg-slate-50 transition">
-                    <div className={`h-8 w-8 rounded-xl flex items-center justify-center shrink-0 ${n.color}`}>
-                      <Icon className="h-4 w-4" />
+              {notifications.length === 0 ? (
+                <div className="py-8 text-center">
+                  <Bell className="mx-auto h-8 w-8 text-slate-300 mb-2" />
+                  <p className="text-xs text-slate-400">{loading ? 'Loading…' : 'No notifications yet.'}</p>
+                </div>
+              ) : (
+                notifications.slice(0, 4).map((n) => {
+                  const icon = n.type && /booking/i.test(n.type) ? CalendarDays : n.type && /review/i.test(n.type) ? Star : n.type && /coupon|offer/i.test(n.type) ? Tag : Info;
+                  const Icon = icon;
+                  return (
+                    <div key={n._id} className="flex items-start gap-3 p-2 rounded-xl hover:bg-slate-50 transition">
+                      <div className="h-8 w-8 rounded-xl flex items-center justify-center shrink-0 bg-blue-50 text-blue-600">
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-semibold text-slate-800 leading-snug">{n.title || n.message}</p>
+                        {n.title && n.message && (
+                          <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">{n.message}</p>
+                        )}
+                        <p className="text-[10px] text-slate-400 mt-0.5">{timeAgo(n.createdAt)}</p>
+                      </div>
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold text-slate-800 leading-snug">{n.title}</p>
-                      <p className="text-[10px] text-slate-400 mt-0.5">{n.time}</p>
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* ── 5. BOTTOM 4-CARD GRID (MATCHING SCREENSHOT) ───────────────────────── */}
+      {/* ── 5. BOTTOM 4-CARD GRID ─────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6">
         {/* Card A: Recent Bookings Table (5 cols) */}
         <div className="lg:col-span-5 rounded-[24px] bg-white border border-slate-200 p-5 shadow-sm">
@@ -454,93 +505,58 @@ export default function DashboardHomePage() {
             </Link>
           </div>
 
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="text-slate-400 border-b border-slate-100 pb-2">
-                  <th className="font-semibold py-2">Service</th>
-                  <th className="font-semibold py-2">Provider</th>
-                  <th className="font-semibold py-2">Date & Time</th>
-                  <th className="font-semibold py-2">Amount</th>
-                  <th className="font-semibold py-2 text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-50">
-                {bookings.length > 0 ? (
-                  bookings.slice(0, 3).map((b) => (
-                    <tr key={b._id} className="hover:bg-slate-50 transition">
-                      <td className="py-2.5 font-bold text-slate-900 capitalize flex items-center gap-1.5">
-                        <Wrench className="h-3.5 w-3.5 text-blue-600" />
-                        {b.serviceType}
-                      </td>
-                      <td className="py-2.5 text-slate-600">{b.provider?.name || 'Assigned'}</td>
-                      <td className="py-2.5 text-slate-500">
-                        {new Date(b.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                      </td>
-                      <td className="py-2.5 font-bold text-slate-900">₹{b.amount || 499}</td>
-                      <td className="py-2.5 text-right">
-                        <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                            b.status === 'completed'
-                              ? 'bg-emerald-100 text-emerald-700'
-                              : b.status === 'on-the-way'
-                              ? 'bg-blue-100 text-blue-700'
-                              : b.status === 'cancelled'
-                              ? 'bg-rose-100 text-rose-700'
-                              : 'bg-amber-100 text-amber-700'
-                          }`}
-                        >
-                          {b.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <>
-                    <tr className="hover:bg-slate-50 transition">
-                      <td className="py-2.5 font-bold text-slate-900 flex items-center gap-1.5">
-                        <Wrench className="h-3.5 w-3.5 text-blue-600" /> Plumbing Repair
-                      </td>
-                      <td className="py-2.5 text-slate-600">Ahmad Khan</td>
-                      <td className="py-2.5 text-slate-500">20 Nov, 4 PM</td>
-                      <td className="py-2.5 font-bold text-slate-900">₹499</td>
-                      <td className="py-2.5 text-right">
-                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
-                          Completed
-                        </span>
-                      </td>
-                    </tr>
-                    <tr className="hover:bg-slate-50 transition">
-                      <td className="py-2.5 font-bold text-slate-900 flex items-center gap-1.5">
-                        <Sparkles className="h-3.5 w-3.5 text-sky-600" /> AC Service
-                      </td>
-                      <td className="py-2.5 text-slate-600">Bilal Ahmad</td>
-                      <td className="py-2.5 text-slate-500">18 Nov, 2 PM</td>
-                      <td className="py-2.5 font-bold text-slate-900">₹599</td>
-                      <td className="py-2.5 text-right">
-                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-700">
-                          On The Way
-                        </span>
-                      </td>
-                    </tr>
-                    <tr className="hover:bg-slate-50 transition">
-                      <td className="py-2.5 font-bold text-slate-900 flex items-center gap-1.5">
-                        <AlertCircle className="h-3.5 w-3.5 text-amber-600" /> Electrical Repair
-                      </td>
-                      <td className="py-2.5 text-slate-600">Umar Dar</td>
-                      <td className="py-2.5 text-slate-500">15 Nov, 5 PM</td>
-                      <td className="py-2.5 font-bold text-slate-900">₹399</td>
-                      <td className="py-2.5 text-right">
-                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
-                          Cancelled
-                        </span>
-                      </td>
-                    </tr>
-                  </>
-                )}
-              </tbody>
-            </table>
-          </div>
+          {bookings.length === 0 ? (
+            <div className="py-10 text-center">
+              <CalendarDays className="mx-auto h-8 w-8 text-slate-300 mb-2" />
+              <p className="text-xs text-slate-400">{loading ? 'Loading…' : 'No bookings yet — book your first service.'}</p>
+              <button
+                onClick={() => router.push('/booking')}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition"
+              >
+                <Plus className="h-3.5 w-3.5" /> Book Now
+              </button>
+            </div>
+          ) : (
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="text-slate-400 border-b border-slate-100 pb-2">
+                    <th className="font-semibold py-2">Service</th>
+                    <th className="font-semibold py-2">Provider</th>
+                    <th className="font-semibold py-2">Date & Time</th>
+                    <th className="font-semibold py-2">Amount</th>
+                    <th className="font-semibold py-2 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-50">
+                  {bookings.slice(0, 3).map((b) => {
+                    const pill = STATUS_PILL[b.status] || STATUS_PILL.pending;
+                    return (
+                      <tr key={b._id} className="hover:bg-slate-50 transition">
+                        <td className="py-2.5 font-bold text-slate-900 capitalize">
+                          <span className="flex items-center gap-1.5">
+                            <Wrench className="h-3.5 w-3.5 text-blue-600" />
+                            {b.serviceType.replace(/-/g, ' ')}
+                          </span>
+                        </td>
+                        <td className="py-2.5 text-slate-600">{b.provider?.name || 'To be assigned'}</td>
+                        <td className="py-2.5 text-slate-500">
+                          {new Date(b.preferredDate || b.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                          {b.preferredTime ? `, ${b.preferredTime}` : ''}
+                        </td>
+                        <td className="py-2.5 font-bold text-slate-900">₹{b.amount || 0}</td>
+                        <td className="py-2.5 text-right">
+                          <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${pill.cls}`}>
+                            {pill.label}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
 
         {/* Card B: My Addresses (3 cols) */}
@@ -555,26 +571,33 @@ export default function DashboardHomePage() {
               </Link>
             </div>
 
-            <div className="mt-3.5 space-y-3">
-              {displayAddresses.slice(0, 2).map((addr, idx) => (
-                <div key={addr._id || idx} className="flex items-start gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                  <div className="mt-0.5 text-blue-600">
-                    {addr.label === 'Office' ? <Building className="h-4 w-4" /> : <HomeIcon className="h-4 w-4" />}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-slate-900">{addr.label || 'Home'}</span>
-                      {addr.isDefault && (
-                        <span className="rounded-full bg-blue-100 px-2 py-0.2 text-[9px] font-bold text-blue-700">
-                          Default
-                        </span>
-                      )}
+            {addresses.length === 0 ? (
+              <div className="py-8 text-center">
+                <HomeIcon className="mx-auto h-8 w-8 text-slate-300 mb-2" />
+                <p className="text-xs text-slate-400">{loading ? 'Loading…' : 'No saved addresses yet.'}</p>
+              </div>
+            ) : (
+              <div className="mt-3.5 space-y-3">
+                {addresses.slice(0, 2).map((addr, idx) => (
+                  <div key={addr._id || idx} className="flex items-start gap-3 p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                    <div className="mt-0.5 text-blue-600">
+                      {addr.label === 'Office' ? <Building className="h-4 w-4" /> : <HomeIcon className="h-4 w-4" />}
                     </div>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">{addr.fullAddress}</p>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-bold text-slate-900">{addr.label || 'Home'}</span>
+                        {addr.isDefault && (
+                          <span className="rounded-full bg-blue-100 px-2 py-0.2 text-[9px] font-bold text-blue-700">
+                            Default
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-500 truncate mt-0.5">{addr.fullAddress}</p>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <button
