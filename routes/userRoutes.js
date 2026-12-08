@@ -32,6 +32,7 @@ router.post("/reset-password", controller.resetPassword);
 router.post("/forgot-password", controller.forgotPass);
 router.post("/forgot-pass", controller.forgotPass);
 router.post("/change/password", controller.changePass);
+router.post("/change-password", authorize, controller.changePasswordAuthenticated);
 router.post("/edit/user", authorize, upload.single("profilePic"), controller.changeUsername);
 
 router.get("/account/deletion-request", authorize, deletionController.getMyDeletionRequest);

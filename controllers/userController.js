@@ -701,6 +701,44 @@ exports.changePass = async (req, res) => {
     return res.status(500).json({ message: "Server error" });
   }
 };
+
+// ===================== CHANGE PASSWORD (logged in, with current password) =====================
+exports.changePasswordAuthenticated = async (req, res) => {
+  try {
+    const userId = req.userId;
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ success: false, message: "Current password and new password are required" });
+    }
+
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(400).json({ success: false, message: "Current password is incorrect" });
+    }
+
+    if (!validateStrongPassword(newPassword)) {
+      return res.status(400).json({
+        success: false,
+        message: "New password must be at least 8 characters long and contain at least one uppercase letter (A), one lowercase letter (a), one number (1), and one special character (@)."
+      });
+    }
+
+    user.password = await bcrypt.hash(newPassword, 12);
+    await user.save();
+
+    return res.status(200).json({ success: true, message: "Password changed successfully!" });
+
+  } catch (error) {
+    console.error('changePasswordAuthenticated error:', error?.message || error);
+    return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
 // ===================== CHANGE USERNAME / EMAIL (profile edit) =====================
 exports.changeUsername = async (req, res) => {
   try {
