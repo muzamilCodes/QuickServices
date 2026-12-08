@@ -27,6 +27,9 @@ export default function SettingsPage() {
   const API = getApiBaseUrl();
   const { user, isAuthenticated, isLoading: authLoading, logout } = useAuthStore();
 
+  // Without this, clicking before hydration fires a native GET submit and wipes form state
+  const [hydrated, setHydrated] = useState(false);
+
   // Profile Edit State
   const [username, setUsername] = useState(user?.username || 'War Muzamil');
   const [mobile, setMobile] = useState(user?.mobile || '');
@@ -34,6 +37,13 @@ export default function SettingsPage() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMessage, setProfileMessage] = useState('');
   const [profileMessageType, setProfileMessageType] = useState<'success' | 'error'>('success');
+
+  // Email-change 2-step verification state
+  const [pendingEmailChange, setPendingEmailChange] = useState<string | null>(null);
+  const [emailOtp, setEmailOtp] = useState('');
+  const [emailOtpSaving, setEmailOtpSaving] = useState(false);
+  const [emailOtpMessage, setEmailOtpMessage] = useState('');
+  const [emailOtpMessageType, setEmailOtpMessageType] = useState<'success' | 'error'>('success');
 
   // Password Change State
   const [oldPassword, setOldPassword] = useState('');
@@ -83,6 +93,8 @@ export default function SettingsPage() {
     }
   }, [isAuthenticated, authLoading, user, fetchProfileAndDeletion, router]);
 
+  useEffect(() => setHydrated(true), []);
+
   // Handle Profile Update
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,8 +113,18 @@ export default function SettingsPage() {
       });
       const data = await res.json();
       if (data.success) {
-        setProfileMessageType('success');
-        setProfileMessage('Profile details updated successfully!');
+        if (data.emailChangePending && data.pendingEmail) {
+          // 2-step: email only changes after OTP verification on the new email
+          setPendingEmailChange(data.pendingEmail);
+          setEmailOtp('');
+          setEmailOtpMessage('');
+          setProfileMessageType('success');
+          setProfileMessage(data.message || 'Verification code sent to your new email.');
+        } else {
+          setPendingEmailChange(null);
+          setProfileMessageType('success');
+          setProfileMessage(data.message || 'Profile details updated successfully!');
+        }
         if (data.user) {
           localStorage.setItem('user', JSON.stringify(data.user));
           useAuthStore.getState().checkAuth();
@@ -119,12 +141,62 @@ export default function SettingsPage() {
     }
   };
 
+  // Handle 2-step Email-Change OTP Verification
+  const handleVerifyEmailChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(emailOtp.trim())) {
+      setEmailOtpMessageType('error');
+      setEmailOtpMessage('Enter the 6-digit code sent to your new email.');
+      return;
+    }
+
+    setEmailOtpSaving(true);
+    setEmailOtpMessage('');
+
+    const token = localStorage.getItem('token');
+    try {
+      const res = await fetch(`${API}/user/confirm-email-change`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ otp: emailOtp.trim() }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setEmailOtpMessageType('success');
+        setEmailOtpMessage(data.message || 'Email updated successfully!');
+        setPendingEmailChange(null);
+        setEmailOtp('');
+        if (data.token) localStorage.setItem('token', data.token);
+        if (data.user) {
+          localStorage.setItem('user', JSON.stringify(data.user));
+          useAuthStore.getState().checkAuth();
+        }
+        setProfileMessageType('success');
+        setProfileMessage('Email address updated successfully!');
+      } else {
+        setEmailOtpMessageType('error');
+        setEmailOtpMessage(data.message || 'Invalid or expired OTP. Please try again.');
+      }
+    } catch {
+      setEmailOtpMessageType('error');
+      setEmailOtpMessage('Network error verifying the code.');
+    } finally {
+      setEmailOtpSaving(false);
+    }
+  };
+
   // Handle Password Change
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPassword.length < 6) {
+    const strong = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(newPassword);
+    if (!strong) {
       setPasswordMessageType('error');
-      setPasswordMessage('New password must be at least 6 characters');
+      setPasswordMessage(
+        'New password must be at least 8 characters with one uppercase letter, one lowercase letter, one number, and one special character.'
+      );
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -138,7 +210,7 @@ export default function SettingsPage() {
 
     const token = localStorage.getItem('token');
     try {
-      const res = await fetch(`${API}/user/change/password`, {
+      const res = await fetch(`${API}/user/change-password`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
@@ -324,10 +396,60 @@ export default function SettingsPage() {
             />
           </div>
 
+          {/* 2-Step Email Change Verification */}
+          {pendingEmailChange && (
+            <form onSubmit={handleVerifyEmailChange} className="rounded-2xl bg-amber-50 border border-amber-200 p-4 space-y-3">
+              <div className="flex items-center gap-2 text-amber-900">
+                <ShieldCheck className="h-4 w-4 shrink-0" />
+                <p className="text-xs font-bold leading-snug">
+                  A 6-digit verification code was sent to <span className="underline">{pendingEmailChange}</span>.
+                  Check your inbox (and Spam folder), then enter it below to confirm the email change.
+                </p>
+              </div>
+
+              {emailOtpMessage && (
+                <div
+                  className={`rounded-xl p-2.5 text-xs font-bold border ${
+                    emailOtpMessageType === 'success'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-rose-50 text-rose-800 border-rose-200'
+                  }`}
+                >
+                  {emailOtpMessage}
+                </div>
+              )}
+
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={emailOtp}
+                  onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ''))}
+                  placeholder="6-digit code"
+                  className="flex-1 rounded-xl border border-amber-300 bg-white p-2.5 text-sm tracking-[0.4em] font-bold text-slate-900 text-center outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-100"
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={emailOtpSaving || !hydrated}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-amber-700 transition disabled:opacity-60"
+                >
+                  {emailOtpSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Verify & Change Email
+                </button>
+              </div>
+
+              <p className="text-[11px] text-amber-700">
+                Wrong email? Update the email field above and press Save Profile Changes again — a fresh code will be sent.
+              </p>
+            </form>
+          )}
+
           <div className="pt-2">
             <button
               type="submit"
-              disabled={profileSaving}
+              disabled={profileSaving || !hydrated}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-xs font-bold text-white shadow-md shadow-blue-500/20 hover:bg-blue-700 transition disabled:opacity-60"
             >
               {profileSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

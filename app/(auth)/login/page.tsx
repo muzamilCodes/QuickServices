@@ -43,6 +43,9 @@ function LoginForm() {
         "Your Service Provider registration has been submitted successfully! Your profile is queued for Admin review. Once approved, you will receive a confirmation email and can log in here to access your Provider Dashboard."
       );
     }
+    if (new URLSearchParams(window.location.search).get("session") === "expired") {
+      setPendingNotice("Your session has expired. Please log in again to continue.");
+    }
     setHydrated(true);
   }, []);
 
