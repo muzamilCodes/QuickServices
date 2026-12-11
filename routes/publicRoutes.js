@@ -338,7 +338,7 @@ router.get('/service-details/:serviceId', async (req, res) => {
         const providerData = provider ? {
             _id: provider._id,
             name: provider.name,
-            profilePicture: provider.profilePicture || '/hero-user.jpg',
+            profilePicture: provider.profilePicture || '',
             phone: provider.phone,
             whatsappNumber: provider.whatsappNumber || provider.phone,
             rating: provider.rating || 4.8,

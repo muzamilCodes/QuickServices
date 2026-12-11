@@ -102,7 +102,7 @@ exports.registerProvider = async (req, res) => {
                     password: hashedPassword,
                     role: 'provider',
                     isVerified: true,
-                    profilePic: profilePicture || '/hero-user.jpg',
+                    profilePic: profilePicture || '',
                     address: { street: address || '', city: city || 'Srinagar', state: 'Jammu & Kashmir' }
                 });
             }
@@ -164,7 +164,7 @@ exports.registerProvider = async (req, res) => {
                     hours: '08:00 AM - 08:00 PM'
                 },
                 description: description || 'Certified doorstep service specialist with hands-on technical experience.',
-                profilePicture: profilePicture || user.profilePic || '/hero-user.jpg',
+                profilePicture: profilePicture || user.profilePic || '',
                 portfolio: Array.isArray(portfolio) ? portfolio : [],
                 documents: Array.isArray(documents) ? documents : [],
                 isApproved: false, // Requires admin approval
