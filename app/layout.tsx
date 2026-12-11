@@ -5,7 +5,7 @@ import AppShell from '@/components/AppShell';
 import JsonLd from '@/components/JsonLd';
 import { ThemeProvider } from '@/components/ThemeProvider';
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://quick-services-indol.vercel.app';
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://quick-services-beta.vercel.app';
 const GA_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || 'G-QUICKSERV01';
 
 export const viewport: Viewport = {
@@ -89,10 +89,14 @@ export const metadata: Metadata = {
     creator: '@getsocialgrow',
   },
   verification: {
-    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || 'quickservices_gsc_token',
-    other: {
-      'msvalidate.01': process.env.NEXT_PUBLIC_BING_VERIFICATION || 'quickservices_bing_token',
-    },
+    // Only emit verification meta tags when real codes are provided via env —
+    // placeholder tokens confuse crawlers and can fail Search Console verification.
+    ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+      ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+      : {}),
+    ...(process.env.NEXT_PUBLIC_BING_VERIFICATION
+      ? { other: { 'msvalidate.01': process.env.NEXT_PUBLIC_BING_VERIFICATION } }
+      : {}),
   },
 };
 

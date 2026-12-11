@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
-import Image from 'next/image';
 import {
   LayoutDashboard,
   CalendarDays,
@@ -28,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { getApiBaseUrl } from '@/lib/apiBase';
+import UserAvatar from '@/components/UserAvatar';
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, exact: true },
@@ -150,22 +150,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               href="/dashboard/settings"
               className="flex items-center gap-2.5 rounded-full p-1 pl-1.5 pr-3 hover:bg-slate-100 transition"
             >
-              <div className="relative h-9 w-9 rounded-full overflow-hidden bg-slate-200 border-2 border-white shadow-sm ring-1 ring-slate-200">
-                <Image
-                  src="/hero-user.jpg"
-                  alt={userName}
-                  width={36}
-                  height={36}
-                  className="h-full w-full object-cover"
-                  onError={(e) => {
-                    // Fallback to initial avatar if image fails to load
-                    (e.target as HTMLElement).style.display = 'none';
-                  }}
-                />
-                <div className="flex h-full w-full items-center justify-center bg-blue-600 text-xs font-bold text-white">
-                  {userName.charAt(0).toUpperCase()}
-                </div>
-              </div>
+              <UserAvatar
+                src={user?.profilePic}
+                name={userName}
+                className="h-9 w-9 rounded-full border-2 border-white shadow-sm ring-1 ring-slate-200"
+              />
               <span className="hidden sm:inline text-sm font-bold text-slate-900">{userName}</span>
             </Link>
           </div>

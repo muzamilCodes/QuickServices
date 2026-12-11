@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { getApiBaseUrl } from "@/lib/apiBase";
+import UserAvatar from "@/components/UserAvatar";
 
 interface Provider {
   _id: string;
@@ -207,14 +208,12 @@ export default function AdminProvidersPage() {
               {/* Top Row: Profile Pic, Name, Status */}
               <div className="flex items-start justify-between gap-4">
                 <div className="flex items-start gap-3.5">
-                  <div className="relative h-16 w-16 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
-                    <img 
-                      src={provider.profilePicture || "/hero-user.jpg"} 
-                      alt={provider.name}
-                      className="h-full w-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = "/hero-user.jpg";
-                      }}
+                  <div className="relative h-16 w-16 rounded-2xl shrink-0">
+                    <UserAvatar
+                      src={provider.profilePicture}
+                      name={provider.name}
+                      className="h-16 w-16"
+                      rounded="rounded-2xl"
                     />
                   </div>
                   <div>
@@ -311,7 +310,7 @@ export default function AdminProvidersPage() {
                           alt={`Portfolio ${idx}`} 
                           className="h-full w-full object-cover" 
                           onError={(e) => {
-                            (e.target as HTMLImageElement).src = "/hero-user.jpg";
+                            (e.target as HTMLImageElement).style.display = "none";
                           }}
                         />
                       </a>

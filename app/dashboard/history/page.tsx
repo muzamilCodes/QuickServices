@@ -283,10 +283,10 @@ export default function HistoryPage() {
                           <span className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusColor(booking.status)}`}>
                             {booking.status}
                           </span>
-                          {servicesById[booking.serviceType] && (
+                          {(servicesById[booking.serviceType]?.rating ?? 0) > 0 && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
                               <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                              {servicesById[booking.serviceType].rating.toFixed(1)}
+                              {servicesById[booking.serviceType].rating!.toFixed(1)}
                             </span>
                           )}
                         </div>

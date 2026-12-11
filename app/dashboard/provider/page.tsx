@@ -39,6 +39,7 @@ import { useAuthStore } from '@/store/authStore';
 import { getApiBaseUrl } from '@/lib/apiBase';
 import { servicesById, allServices } from '@/lib/services';
 import AccountDeletionSection from '@/components/AccountDeletionSection';
+import UserAvatar from '@/components/UserAvatar';
 
 interface CustomService {
   name: string;
@@ -103,7 +104,7 @@ interface BookingItem {
 const CATEGORY_OPTIONS = [
   'Plumbing',
   'Electrical works',
-  'House section',
+  'Home Cleaning',
   'Appliances',
   'Carpentry',
   'Painting',
@@ -306,7 +307,7 @@ export default function ProviderDashboardPage() {
           pricingDetails: profData.provider.pricingDetails || '',
           workingHours: profData.provider.availability?.hours || '08:00 AM - 08:00 PM',
           description: profData.provider.description || '',
-          profilePicture: profData.provider.profilePicture || '/hero-user.jpg',
+          profilePicture: profData.provider.profilePicture || '',
           isAvailable: profData.provider.isAvailable !== false
         });
       }
@@ -839,14 +840,12 @@ export default function ProviderDashboardPage() {
             
             {/* Identity Info */}
             <div className="flex items-center gap-4">
-              <div className="relative h-20 w-20 rounded-3xl overflow-hidden border-2 border-white/20 bg-slate-800 shadow-xl shrink-0">
-                <img
-                  src={provider?.profilePicture || '/hero-user.jpg'}
-                  alt={provider?.name || 'Provider'}
-                  className="h-full w-full object-cover"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = '/hero-user.jpg';
-                  }}
+              <div className="relative h-20 w-20 shrink-0">
+                <UserAvatar
+                  src={provider?.profilePicture}
+                  name={provider?.name || user?.username}
+                  className="h-20 w-20 rounded-3xl border-2 border-white/20 shadow-xl"
+                  rounded="rounded-3xl"
                 />
               </div>
               <div>
@@ -1586,7 +1585,7 @@ export default function ProviderDashboardPage() {
                           alt="Service Preview"
                           className="h-full w-full object-cover"
                           onError={(e) => {
-                            (e.target as HTMLImageElement).src = '/hero-user.jpg';
+                            (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80';
                           }}
                         />
                       </div>
@@ -1780,7 +1779,7 @@ export default function ProviderDashboardPage() {
                               alt={svc.name}
                               className="h-full w-full object-cover"
                               onError={(e) => {
-                                (e.target as HTMLImageElement).src = '/hero-user.jpg';
+                                (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80';
                               }}
                             />
                             <div className="absolute top-3 right-3 flex flex-col items-end gap-1">
@@ -1998,14 +1997,12 @@ export default function ProviderDashboardPage() {
                   Profile Picture (Device se photo upload karein ya URL daalein)
                 </label>
                 <div className="flex flex-col sm:flex-row items-center gap-4">
-                  <div className="relative h-20 w-20 rounded-3xl overflow-hidden border-2 border-slate-200 bg-slate-100 shrink-0 shadow-sm">
-                    <img
-                      src={editForm.profilePicture || '/hero-user.jpg'}
-                      alt="Profile Preview"
-                      className="h-full w-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = '/hero-user.jpg';
-                      }}
+                  <div className="relative h-20 w-20 shrink-0">
+                    <UserAvatar
+                      src={editForm.profilePicture}
+                      name={user?.username || editForm.name || 'P'}
+                      className="h-20 w-20 rounded-3xl border-2 border-slate-200 shadow-sm"
+                      rounded="rounded-3xl"
                     />
                   </div>
                   <div className="flex-1 w-full space-y-2">
@@ -2239,7 +2236,7 @@ export default function ProviderDashboardPage() {
                       src={editServiceForm.image || '/hero-user.jpg'}
                       alt="Preview"
                       className="h-full w-full object-cover"
-                      onError={(e) => { (e.target as HTMLImageElement).src = '/hero-user.jpg'; }}
+                      onError={(e) => { (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80'; }}
                     />
                   </div>
                   <div className="flex-1 space-y-1">

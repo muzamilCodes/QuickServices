@@ -14,7 +14,6 @@ import {
   Phone,
   ShieldCheck, 
   Sparkles, 
-  Star,
   UserCheck,
   Search,
   LocateFixed,
@@ -24,6 +23,9 @@ import {
   Navigation
 } from 'lucide-react';
 import ServicesCatalog from '@/components/ServicesCatalog';
+import { allServices, servicesById } from '@/lib/services';
+
+const MIN_SERVICE_PRICE = Math.min(...allServices.map((s) => s.numericPrice));
 
 const trustSignals = [
   { 
@@ -33,13 +35,13 @@ const trustSignals = [
   },
   { 
     icon: ShieldCheck, 
-    title: '100% Verified Specialists', 
+    title: 'Background-Checked Specialists', 
     description: 'Every professional undergoes identity verification, background screening, and hands-on skill evaluation.' 
   },
   { 
     icon: CircleCheckBig, 
     title: 'Transparent Pricing & Follow-up', 
-    description: 'Upfront rates starting from ₹249 with zero hidden visit charges. Pay only after you are 100% satisfied.' 
+    description: 'Upfront rates quoted before every visit — no hidden charges. You pay only after the job is done.' 
   },
 ];
 
@@ -50,11 +52,11 @@ const faqs = [
   },
   {
     q: 'How does the OTP verification work for home service bookings?',
-    a: 'A secure 4-digit OTP is delivered instantly to your registered inbox to confirm identity and prevent unauthorized orders. The specialist verifies this code at your door before starting the task.',
+    a: 'A secure 4-digit OTP is delivered instantly to your registered email inbox to confirm identity and prevent unauthorized orders. The specialist verifies this code at your door before starting the task.',
   },
   {
     q: 'Are the repair prices fixed or will there be hidden charges?',
-    a: 'QuickServices operates on 100% transparent pricing starting from ₹249 with zero surprise visit charges. If hardware parts are required, our specialist provides an upfront quote before installation.',
+    a: `Every service shows its upfront rate before you book — rates start from ₹${MIN_SERVICE_PRICE}/hr and are confirmed in the app. If spare parts are needed, the specialist gives you a clear quote before any replacement.`,
   },
   {
     q: 'Can I call the assigned technician directly before they arrive?',
@@ -73,7 +75,18 @@ const faqs = [
 export default function HomePage() {
   const router = useRouter();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [selectedQuickService, setSelectedQuickService] = useState('plumbing');
+  const [selectedQuickService, setSelectedQuickService] = useState('plumber');
+
+  // Prices always come from the single services data source — never hardcoded
+  const quickServices = [
+    { id: 'plumber', name: 'Plumber', icon: '🔧' },
+    { id: 'electrician', name: 'Electrician', icon: '⚡' },
+    { id: 'appliance', name: 'Appliance Repair', icon: '❄️' },
+    { id: 'cleaner', name: 'Home Cleaning', icon: '🧹' },
+  ].map((s) => ({
+    ...s,
+    price: `From ₹${servicesById[s.id]?.numericPrice ?? '—'}`,
+  }));
 
   return (
     <div className="overflow-hidden bg-[var(--background)] transition-colors duration-200">
@@ -141,10 +154,6 @@ export default function HomePage() {
 
             {/* Quick Proof Pills */}
             <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">
-              <div className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/10 px-3 py-1.5 text-amber-700 dark:text-amber-400 border border-amber-500/20">
-                <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                <span>4.9 / 5 Average Rating</span>
-              </div>
               <div className="inline-flex items-center gap-1.5 rounded-xl bg-blue-500/10 px-3 py-1.5 text-blue-700 dark:text-blue-400 border border-blue-500/20">
                 <Clock3 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                 <span>30-Min Fast Dispatch</span>
@@ -184,12 +193,7 @@ export default function HomePage() {
                   Select Popular Category
                 </label>
                 <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { id: 'plumbing', name: 'Plumber', icon: '🔧', price: 'From ₹299' },
-                    { id: 'electrical-works', name: 'Electrician', icon: '⚡', price: 'From ₹349' },
-                    { id: 'appliances', name: 'Appliance Repair', icon: '❄️', price: 'From ₹399' },
-                    { id: 'house-section', name: 'Home Cleaning', icon: '🧹', price: 'From ₹499' },
-                  ].map((s) => (
+                  {quickServices.map((s) => (
                     <button
                       key={s.id}
                       type="button"
@@ -248,8 +252,8 @@ export default function HomePage() {
                   <p className="text-slate-500 dark:text-slate-400 text-[10px]">Avg Arrival</p>
                 </div>
                 <div>
-                  <p className="font-black text-orange-500">100%</p>
-                  <p className="text-slate-500 dark:text-slate-400 text-[10px]">Satisfaction</p>
+                  <p className="font-black text-orange-500">₹0</p>
+                  <p className="text-slate-500 dark:text-slate-400 text-[10px]">Advance Payment</p>
                 </div>
               </div>
 
@@ -332,7 +336,7 @@ export default function HomePage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Verified trades &amp; customer ratings</span>
+                  <span>Verified trades &amp; upfront rates</span>
                 </div>
               </div>
             </div>
@@ -426,7 +430,7 @@ export default function HomePage() {
               <div className="flex flex-col items-center gap-1">
                 <span className="text-xl">🔐</span>
                 <span className="text-xs font-bold text-slate-900 dark:text-white">OTP Verified</span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400">Zero unauthorized orders</span>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400">Code verified at your door</span>
               </div>
               <div className="flex flex-col items-center gap-1">
                 <span className="text-xl">💬</span>
@@ -537,7 +541,7 @@ export default function HomePage() {
       </section>
 
       {/* =========================================================================
-          SECTION 6: E-E-A-T & LOCAL FOUNDER TRUST COMMITMENT
+          SECTION 6: LOCAL FOUNDER TRUST COMMITMENT
       ========================================================================= */}
       <section className="bg-slate-950 py-16 px-4 sm:px-6 lg:px-8 text-white">
         <div className="mx-auto max-w-6xl rounded-3xl bg-slate-900 border border-white/10 p-7 sm:p-10 shadow-2xl">
@@ -565,7 +569,7 @@ export default function HomePage() {
             <div className="space-y-4 text-sm text-slate-300 leading-relaxed border-t border-white/10 pt-6 lg:border-t-0 lg:pt-0">
               <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-400 border border-emerald-500/20">
                 <UserCheck className="h-3.5 w-3.5" />
-                <span>E-E-A-T Verified Local Expertise</span>
+                <span>Locally Founded &amp; Operated Expertise</span>
               </div>
               <h4 className="text-xl sm:text-2xl font-black text-white leading-snug">
                 Our Promise: Transparent, Reliable Trades Across Every Valley Neighborhood.
@@ -576,7 +580,7 @@ export default function HomePage() {
               
               <div className="flex flex-wrap items-center gap-4 sm:gap-6 pt-2 text-xs font-medium text-slate-400">
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-orange-400" /> 100% In-House Screened
+                  <CheckCircle2 className="h-4 w-4 text-orange-400" /> Background-Checked Pros
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Phone className="h-4 w-4 text-orange-400" /> Direct Specialist Call

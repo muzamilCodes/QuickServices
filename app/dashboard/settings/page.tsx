@@ -324,13 +324,7 @@ export default function SettingsPage() {
       <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
         <div className="flex items-center gap-4">
           <div className="relative h-20 w-20 rounded-full overflow-hidden border-2 border-slate-200 shadow-md">
-            <Image
-              src="/hero-user.jpg"
-              alt={username}
-              width={80}
-              height={80}
-              className="h-full w-full object-cover"
-            />
+            <UserAvatar src={user?.profilePic} name={username} className="h-20 w-20" />
           </div>
           <div>
             <h2 className="text-lg font-black text-slate-950">{username}</h2>

@@ -261,34 +261,6 @@ export default function AdminPage() {
               </button>
             </div>
           </div>
-
-          {/* Admin Navigation */}
-          <nav className="mt-6 flex flex-wrap gap-3">
-            <a href="/admin/booking" className="rounded-full bg-white/20 px-5 py-3 text-sm font-medium text-white hover:bg-white/30 transition">
-              All Bookings
-            </a>
-            <a href="/admin/services" className="rounded-full bg-white/20 px-5 py-3 text-sm font-medium text-white hover:bg-white/30 transition">
-              Services
-            </a>
-            <a href="/admin/providers" className="rounded-full bg-white/20 px-5 py-3 text-sm font-medium text-white hover:bg-white/30 transition">
-              Providers
-            </a>
-            <a href="/admin/offers" className="rounded-full bg-white/20 px-5 py-3 text-sm font-medium text-white hover:bg-white/30 transition">
-              Offers
-            </a>
-            <a href="/admin/users" className="rounded-full bg-white/20 px-5 py-3 text-sm font-medium text-white hover:bg-white/30 transition">
-              Users
-            </a>
-            <a href="/admin/deletions" className="rounded-full bg-white/20 px-5 py-3 text-sm font-medium text-white hover:bg-white/30 transition">
-              Deletion Requests
-            </a>
-            <a href="/admin/contacts" className="rounded-full bg-white/20 px-5 py-3 text-sm font-medium text-white hover:bg-white/30 transition">
-              Contacts
-            </a>
-            <a href="/admin/complaints" className="rounded-full bg-red-500/70 px-5 py-3 text-sm font-medium text-white hover:bg-red-500/90 transition">
-              Complaints
-            </a>
-          </nav>
         </section>
 
 

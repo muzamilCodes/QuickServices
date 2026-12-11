@@ -1,9 +1,9 @@
 'use client';
 
 import React from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { toLocalDateInput } from '@/lib/utils';
+import UserAvatar from '@/components/UserAvatar';
 import { 
   ShieldCheck, 
   Star, 
@@ -88,13 +88,12 @@ export default function ProviderCard({
       {/* Header with Provider Info */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-5">
         <div className="flex items-center gap-3.5">
-          <div className="relative h-14 w-14 overflow-hidden rounded-2xl border-2 border-white dark:border-slate-800 shadow-md bg-slate-100 dark:bg-slate-800">
-            <Image
-              src={provider?.profilePicture || '/hero-user.jpg'}
-              alt={provider?.name || 'Service Provider'}
-              fill
-              unoptimized
-              className="object-cover"
+          <div className="relative h-14 w-14 shrink-0">
+            <UserAvatar
+              src={provider?.profilePicture}
+              name={provider?.name || 'Service Provider'}
+              className="h-14 w-14 rounded-2xl border-2 border-white dark:border-slate-800 shadow-md"
+              rounded="rounded-2xl"
             />
           </div>
           <div>

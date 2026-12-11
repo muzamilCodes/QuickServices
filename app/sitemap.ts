@@ -1,7 +1,7 @@
 import { MetadataRoute } from 'next';
 import { allServices } from '@/lib/services';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://quick-services-indol.vercel.app';
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://quick-services-beta.vercel.app';
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const currentDate = new Date().toISOString();

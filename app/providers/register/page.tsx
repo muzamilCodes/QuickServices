@@ -25,11 +25,12 @@ import {
 import toast from 'react-hot-toast';
 import { getApiBaseUrl } from '@/lib/apiBase';
 import { useAuthStore } from '@/store/authStore';
+import UserAvatar from '@/components/UserAvatar';
 
 const CATEGORIES = [
   'Plumbing',
   'Electrical works',
-  'House section',
+  'Home Cleaning',
   'Appliances',
   'Carpentry',
   'Painting',
@@ -85,7 +86,7 @@ export default function ProviderRegisterPage() {
     pricingDetails: '₹499 base inspection visit fee. Spare parts extra at actuals.',
     workingHours: '08:00 AM - 08:00 PM',
     description: 'Experienced tradesman offering fast, dependable doorstep repairs with guaranteed workmanship.',
-    profilePicture: '/hero-user.jpg',
+    profilePicture: '',
     portfolioLinks: '',
     identityDocument: 'Aadhaar / Trade ID on file'
   });
@@ -186,7 +187,7 @@ export default function ProviderRegisterPage() {
           hours: form.workingHours
         },
         description: form.description,
-        profilePicture: form.profilePicture || '/hero-user.jpg',
+        profilePicture: form.profilePicture || '',
         portfolio: portfolioArray,
         documents: [{ name: 'Government ID', url: form.identityDocument }]
       };
@@ -378,14 +379,12 @@ export default function ProviderRegisterPage() {
                   Profile Picture (Apni photo upload karein ya URL daalein)
                 </label>
                 <div className="flex flex-col sm:flex-row items-center gap-3">
-                  <div className="relative h-16 w-16 rounded-2xl overflow-hidden border-2 border-slate-300 bg-slate-100 shrink-0">
-                    <img
-                      src={form.profilePicture || '/hero-user.jpg'}
-                      alt="Profile Preview"
-                      className="h-full w-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = '/hero-user.jpg';
-                      }}
+                  <div className="relative h-16 w-16 shrink-0">
+                    <UserAvatar
+                      src={form.profilePicture}
+                      name={form.name || 'P'}
+                      className="h-16 w-16 rounded-2xl border-2 border-slate-300"
+                      rounded="rounded-2xl"
                     />
                   </div>
                   <div className="flex-1 w-full space-y-2">
@@ -406,7 +405,7 @@ export default function ProviderRegisterPage() {
                       type="text"
                       value={form.profilePicture}
                       onChange={(e) => setForm({ ...form, profilePicture: e.target.value })}
-                      placeholder="/hero-user.jpg or https://..."
+                      placeholder="https://..."
                       className="w-full rounded-2xl border border-slate-300 px-4 py-2.5 text-xs focus:border-blue-600 focus:outline-none"
                     />
                   </div>

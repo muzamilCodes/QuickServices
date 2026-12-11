@@ -19,8 +19,8 @@ import {
 } from 'lucide-react';
 
 const stats = [
-  { label: 'Service Categories', value: '38+', icon: Zap, color: 'text-blue-600' },
-  { label: 'Average Rating', value: '4.8★', icon: Star, color: 'text-amber-500' },
+  { label: 'Service Categories', value: '20+', icon: Zap, color: 'text-blue-600' },
+  { label: 'Advance Payment', value: '₹0', icon: Star, color: 'text-amber-500' },
   { label: 'Booking Verified', value: 'OTP', icon: ShieldCheck, color: 'text-green-600' },
   { label: 'Support Mode', value: 'Same-Day', icon: Clock3, color: 'text-orange-500' },
 ];

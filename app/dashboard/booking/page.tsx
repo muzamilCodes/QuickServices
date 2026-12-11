@@ -388,9 +388,19 @@ function BookingPageContent() {
             {/* Quick Metrics Grid */}
             <div className="mt-6 grid grid-cols-3 gap-2.5">
               <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center sm:text-left">
-                <Star className="h-4 w-4 fill-amber-300 text-amber-300 mx-auto sm:mx-0" />
-                <p className="mt-1.5 text-base font-black">{serviceData?.rating?.toFixed(1) || '4.8'}</p>
-                <p className="text-[10px] text-slate-400">Verified Rating</p>
+                {serviceData?.rating ? (
+                  <>
+                    <Star className="h-4 w-4 fill-amber-300 text-amber-300 mx-auto sm:mx-0" />
+                    <p className="mt-1.5 text-base font-black">{serviceData.rating.toFixed(1)}</p>
+                    <p className="text-[10px] text-slate-400">Customer Rating</p>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="h-4 w-4 text-emerald-300 mx-auto sm:mx-0" />
+                    <p className="mt-1.5 text-base font-black">OTP</p>
+                    <p className="text-[10px] text-slate-400">Verified Booking</p>
+                  </>
+                )}
               </div>
 
               <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center sm:text-left">

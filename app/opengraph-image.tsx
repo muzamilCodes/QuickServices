@@ -91,7 +91,7 @@ export default async function Image() {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '18px', fontWeight: 700, color: '#34d399' }}>
-            <span>✓</span> 100% Verified Specialists
+            <span>✓</span> Background-Checked Specialists
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '18px', fontWeight: 700, color: '#60a5fa' }}>
             <span>⚡</span> Real-time Live GPS Radar

@@ -23,7 +23,7 @@ const categories = [
   { name: 'All Categories', icon: '✨' },
   { name: 'Plumbing', icon: '🔧' },
   { name: 'Electrical works', icon: '⚡' },
-  { name: 'House section', icon: '🧹' },
+  { name: 'Home Cleaning', icon: '🧹' },
   { name: 'Appliances', icon: '❄️' },
   { name: 'Carpentry', icon: '🔨' },
   { name: 'Painting', icon: '🎨' },
@@ -102,8 +102,8 @@ export default function ServicesCatalog({
               priceUnit: s.pricingUnit === 'per_hour' || s.priceUnit === 'hour'
                 ? `hr${s.minDurationHours ? ` (min ${s.minDurationHours}h)` : ''}`
                 : (s.pricingUnit === 'per_day' ? 'day' : (s.pricingUnit === 'per_job' ? 'job' : (s.priceUnit || 'visit'))),
-              rating: Number(s.rating) || staticMatch?.rating || 4.8,
-              reviewsCount: staticMatch?.reviewsCount || (s.isProviderSubmitted ? 12 : 68),
+              rating: Number(s.rating) || undefined,
+              reviewsCount: Number(s.reviewsCount) || undefined,
               eta: staticMatch?.eta || 'Fast doorstep dispatch',
               color: staticMatch?.color || 'from-blue-500 to-indigo-700',
               category: s.category || staticMatch?.category || 'General Maintenance',
@@ -147,7 +147,7 @@ export default function ServicesCatalog({
   const [selectedPriceRange, setSelectedPriceRange] = useState('All Prices');
   const [selectedRating, setSelectedRating] = useState('All Ratings');
   const [selectedLocation, setSelectedLocation] = useState('All Locations');
-  const [sortBy, setSortBy] = useState('Highest Ratings');
+  const [sortBy, setSortBy] = useState('Recommended');
   const [acceptingNewCustomers, setAcceptingNewCustomers] = useState(true);
   const [popularOnly, setPopularOnly] = useState(false);
   const [expressDispatchOnly, setExpressDispatchOnly] = useState(false);
@@ -165,6 +165,15 @@ export default function ServicesCatalog({
     });
     return list;
   }, [servicesList]);
+
+  // Real ratings only appear once customers actually review completed bookings.
+  // Until then the rating filter/sort and card badges stay hidden.
+  const hasAnyRatings = useMemo(
+    () => servicesList.some((s) => (s.rating ?? 0) > 0 && (s.reviewsCount ?? 0) > 0),
+    [servicesList],
+  );
+
+  const [visibleCount, setVisibleCount] = useState(limitCards ?? 24);
 
   // Category counts
   const categoryCounts = useMemo(() => {
@@ -211,8 +220,8 @@ export default function ServicesCatalog({
 
       return matchesSearch && matchesCategory && matchesPrice && matchesRating && matchesPopular && matchesExpress;
     }).sort((a, b) => {
-      if (sortBy === 'Highest Ratings') return b.rating - a.rating;
-      if (sortBy === 'Most Booked') return b.reviewsCount - a.reviewsCount;
+      if (sortBy === 'Highest Ratings') return (b.rating ?? 0) - (a.rating ?? 0);
+      if (sortBy === 'Most Booked') return (b.reviewsCount ?? 0) - (a.reviewsCount ?? 0);
       if (sortBy === 'Price: Low to High') return a.numericPrice - b.numericPrice;
       if (sortBy === 'Price: High to Low') return b.numericPrice - a.numericPrice;
       return 0;
@@ -282,7 +291,7 @@ export default function ServicesCatalog({
     setSelectedLocation('All Locations');
     setPopularOnly(false);
     setExpressDispatchOnly(false);
-    setSortBy('Highest Ratings');
+    setSortBy('Recommended');
   };
 
   return (
@@ -457,32 +466,34 @@ export default function ServicesCatalog({
                 </div>
               </div>
 
-              {/* Ratings Filter */}
-              <div className="border-b border-slate-100 pb-5">
-                <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-500 mb-3">
-                  Minimum Rating
-                </h4>
-                <div className="grid grid-cols-2 gap-2">
-                  {ratingFilters.map((rf) => {
-                    const isSelected = selectedRating === rf.label;
-                    return (
-                      <button
-                        key={rf.label}
-                        type="button"
-                        onClick={() => setSelectedRating(rf.label)}
-                        className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition border ${
-                          isSelected 
-                            ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-400/25 shadow-xs' 
-                            : 'bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-slate-400 border-slate-200 dark:border-white/8 hover:bg-slate-100 dark:hover:bg-white/10'
-                        }`}
-                      >
-                        <Star className={`h-3 w-3 ${isSelected ? 'fill-amber-500 text-amber-500' : 'text-slate-400'}`} />
-                        <span>{rf.label}</span>
-                      </button>
-                    );
-                  })}
+              {/* Ratings Filter (only once real reviews exist) */}
+              {hasAnyRatings && (
+                <div className="border-b border-slate-100 pb-5">
+                  <h4 className="font-extrabold text-xs uppercase tracking-wider text-slate-500 mb-3">
+                    Minimum Rating
+                  </h4>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ratingFilters.map((rf) => {
+                      const isSelected = selectedRating === rf.label;
+                      return (
+                        <button
+                          key={rf.label}
+                          type="button"
+                          onClick={() => setSelectedRating(rf.label)}
+                          className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition border ${
+                            isSelected 
+                              ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-300 dark:border-amber-400/25 shadow-xs' 
+                              : 'bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-slate-400 border-slate-200 dark:border-white/8 hover:bg-slate-100 dark:hover:bg-white/10'
+                          }`}
+                        >
+                          <Star className={`h-3 w-3 ${isSelected ? 'fill-amber-500 text-amber-500' : 'text-slate-400'}`} />
+                          <span>{rf.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
+              )}
 
               {/* Location Dropdown */}
               <div>
@@ -565,8 +576,9 @@ export default function ServicesCatalog({
                   onChange={(e) => setSortBy(e.target.value)}
                   className="rounded-xl border border-slate-200 dark:border-white/10 px-3.5 py-2 text-xs font-bold shadow-sm outline-none cursor-pointer bg-slate-50 dark:bg-[#1c2333] text-slate-900 dark:text-[#e6edf3]"
                 >
-                  <option value="Highest Ratings">Highest Ratings</option>
-                  <option value="Most Booked">Most Booked</option>
+                  <option value="Recommended">Recommended</option>
+                  {hasAnyRatings && <option value="Highest Ratings">Highest Ratings</option>}
+                  {hasAnyRatings && <option value="Most Booked">Most Booked</option>}
                   <option value="Price: Low to High">Price: Low to High</option>
                   <option value="Price: High to Low">Price: High to Low</option>
                 </select>
@@ -636,7 +648,7 @@ export default function ServicesCatalog({
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-                {(limitCards ? filteredServices.slice(0, limitCards) : filteredServices).map((service, idx) => (
+                {filteredServices.slice(0, visibleCount).map((service, idx) => (
                   <div
                     key={`${service.id || service._id || 'service'}-${idx}`}
                     className="group flex flex-col justify-between overflow-hidden rounded-3xl border border-slate-200 dark:border-white/8 shadow-sm transition hover:shadow-xl hover:shadow-black/30 hover:-translate-y-1 duration-300 bg-white dark:bg-[#161b22]"
@@ -681,12 +693,14 @@ export default function ServicesCatalog({
                           </div>
                         )}
 
-                        {/* Rating & Review Count */}
-                        <div className="mt-1.5 flex items-center gap-1.5 text-xs">
-                          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                          <span className="font-bold text-slate-700 dark:text-slate-200">{service.rating.toFixed(1)}</span>
-                          <span className="text-slate-500 dark:text-slate-400 font-medium">({service.reviewsCount} reviews)</span>
-                        </div>
+                        {/* Rating & Review Count — shown only once real reviews exist */}
+                        {(service.rating ?? 0) > 0 && (service.reviewsCount ?? 0) > 0 && (
+                          <div className="mt-1.5 flex items-center gap-1.5 text-xs">
+                            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                            <span className="font-bold text-slate-700 dark:text-slate-200">{service.rating!.toFixed(1)}</span>
+                            <span className="text-slate-500 dark:text-slate-400 font-medium">({service.reviewsCount} reviews)</span>
+                          </div>
+                        )}
 
                         {/* Description */}
                         <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
@@ -719,6 +733,18 @@ export default function ServicesCatalog({
                     </div>
                   </div>
                 ))}
+
+                {/* Load More — reveal the rest of the catalog in steps */}
+                {visibleCount < filteredServices.length && (
+                  <div className="col-span-full mt-2 flex justify-center">
+                    <button
+                      onClick={() => setVisibleCount((c) => c + 8)}
+                      className="inline-flex items-center gap-2 rounded-full border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] px-6 py-3 text-sm font-bold text-slate-700 dark:text-slate-200 shadow-sm transition hover:bg-slate-50 dark:hover:bg-white/5"
+                    >
+                      Load More Services ({filteredServices.length - visibleCount} more)
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 

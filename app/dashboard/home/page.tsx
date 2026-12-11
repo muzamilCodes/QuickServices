@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { getApiBaseUrl } from '@/lib/apiBase';
+import UserAvatar from '@/components/UserAvatar';
 
 interface Booking {
   _id: string;
@@ -169,15 +170,11 @@ export default function DashboardHomePage() {
           <div className="flex items-center gap-5">
             {/* Avatar with blue verified checkmark */}
             <div className="relative shrink-0">
-              <div className="h-20 w-20 sm:h-24 sm:w-24 rounded-full overflow-hidden border-4 border-white shadow-xl ring-2 ring-blue-500/30 bg-slate-300">
-                <Image
-                  src="/hero-user.jpg"
-                  alt={userName}
-                  width={96}
-                  height={96}
-                  className="h-full w-full object-cover"
-                />
-              </div>
+              <UserAvatar
+                src={user?.profilePic}
+                name={userName}
+                className="h-20 w-20 sm:h-24 sm:w-24 rounded-full border-4 border-white shadow-xl ring-2 ring-blue-500/30"
+              />
               <div className="absolute bottom-1 right-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#1a56db] text-white ring-2 ring-white shadow-md">
                 <CheckCircle2 className="h-4 w-4" />
               </div>

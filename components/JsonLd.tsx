@@ -1,7 +1,10 @@
 import React from 'react';
 import { allServices } from '@/lib/services';
 
-const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://quick-services-indol.vercel.app';
+const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://quick-services-beta.vercel.app';
+
+const minServicePrice = Math.min(...allServices.map((s) => s.numericPrice));
+const maxServicePrice = Math.max(...allServices.map((s) => s.numericPrice));
 
 export default function JsonLd() {
   const localBusinessSchema = {
@@ -17,7 +20,7 @@ export default function JsonLd() {
       'QuickServices connects homeowners and businesses in Kashmir with verified plumbers, electricians, appliance technicians, and cleaning specialists with upfront pricing and OTP verification.',
     telephone: '+919682645127',
     email: 'Quickservices114@gmail.com',
-    priceRange: '₹249 - ₹999',
+    priceRange: `₹${minServicePrice} - ₹${maxServicePrice}`,
     address: {
       '@type': 'PostalAddress',
       streetAddress: 'Handwara Qalamabad Main Road',
@@ -125,7 +128,7 @@ export default function JsonLd() {
         name: 'Are the repair prices fixed or will there be hidden charges?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'QuickServices provides transparent upfront pricing starting at ₹249 with zero surprise visit fees. Any spare parts needed are quoted prior to replacement.',
+          text: `Every service shows its upfront rate before you book — rates start at ₹${minServicePrice}/hr with no surprise visit fees. Any spare parts needed are quoted prior to replacement.`,
         },
       },
       {
