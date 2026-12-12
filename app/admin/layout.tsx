@@ -16,6 +16,7 @@ import {
   LogOut,
   Menu,
   X,
+  UserCog,
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import UserAvatar from '@/components/UserAvatar';
@@ -30,6 +31,7 @@ const NAV_ITEMS = [
   { href: '/admin/deletions', label: 'Deletion Requests', icon: ShieldCheck },
   { href: '/admin/contacts', label: 'Contacts', icon: Headphones },
   { href: '/admin/complaints', label: 'Complaints', icon: CircleAlert },
+  { href: '/dashboard/settings', label: 'My Profile', icon: UserCog },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -111,12 +113,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
 
           <div className="flex items-center gap-2.5 rounded-full p-1 pl-1.5 pr-3">
-            <UserAvatar
-              src={user?.profilePic}
-              name={adminName}
-              className="h-9 w-9 rounded-full border-2 border-white shadow-sm ring-1 ring-slate-200"
-            />
-            <span className="hidden sm:inline text-sm font-bold text-slate-900">{adminName}</span>
+            <Link href="/dashboard/settings" className="flex items-center gap-2.5 rounded-full transition hover:opacity-80" title="Edit profile & photo">
+              <UserAvatar
+                src={user?.profilePic}
+                name={adminName}
+                className="h-9 w-9 rounded-full border-2 border-white shadow-sm ring-1 ring-slate-200"
+              />
+              <span className="hidden sm:inline text-sm font-bold text-slate-900">{adminName}</span>
+            </Link>
           </div>
         </div>
       </header>

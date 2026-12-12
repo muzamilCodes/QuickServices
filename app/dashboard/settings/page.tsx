@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Settings,
@@ -16,7 +16,8 @@ import {
   ArrowLeft,
   KeyRound,
   Eye,
-  EyeOff
+  EyeOff,
+  Camera
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { getApiBaseUrl } from '@/lib/apiBase';
@@ -37,6 +38,11 @@ export default function SettingsPage() {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMessage, setProfileMessage] = useState('');
   const [profileMessageType, setProfileMessageType] = useState<'success' | 'error'>('success');
+
+  // Profile image upload state
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string>('');
 
   // Email-change 2-step verification state
   const [pendingEmailChange, setPendingEmailChange] = useState<string | null>(null);
@@ -95,6 +101,25 @@ export default function SettingsPage() {
 
   useEffect(() => setHydrated(true), []);
 
+  // Handle Profile Image Selection
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setProfileMessageType('error');
+      setProfileMessage('Please choose an image file (JPG, PNG, WebP or GIF).');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setProfileMessageType('error');
+      setProfileMessage('Image is too large. Maximum size is 5 MB.');
+      return;
+    }
+    setProfileMessage('');
+    setAvatarFile(file);
+    setAvatarPreview(URL.createObjectURL(file));
+  };
+
   // Handle Profile Update
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,16 +128,24 @@ export default function SettingsPage() {
 
     const token = localStorage.getItem('token');
     try {
+      const formData = new FormData();
+      formData.append('username', username);
+      formData.append('mobile', mobile);
+      formData.append('email', email);
+      if (avatarFile) formData.append('profilePic', avatarFile);
+
       const res = await fetch(`${API}/user/update-profile`, {
         method: 'PUT',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ username, mobile, email }),
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
       });
       const data = await res.json();
       if (data.success) {
+        // Reset the picker so the saved image becomes the source of truth
+        setAvatarFile(null);
+        setAvatarPreview('');
+        if (fileInputRef.current) fileInputRef.current.value = '';
+
         if (data.emailChangePending && data.pendingEmail) {
           // 2-step: email only changes after OTP verification on the new email
           setPendingEmailChange(data.pendingEmail);
@@ -324,7 +357,22 @@ export default function SettingsPage() {
       <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
         <div className="flex items-center gap-4">
           <div className="relative h-20 w-20 rounded-full overflow-hidden border-2 border-slate-200 shadow-md">
-            <UserAvatar src={user?.profilePic} name={username} className="h-20 w-20" />
+            <UserAvatar src={avatarPreview || user?.profilePic} name={username} className="h-20 w-20" />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="absolute inset-0 flex items-center justify-center bg-black/45 text-white opacity-0 transition hover:opacity-100 focus:opacity-100"
+              aria-label="Change profile photo"
+            >
+              <Camera className="h-6 w-6" />
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              onChange={handleAvatarChange}
+              className="hidden"
+            />
           </div>
           <div>
             <h2 className="text-lg font-black text-slate-950">{username}</h2>
@@ -332,6 +380,33 @@ export default function SettingsPage() {
             <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-blue-50 px-3 py-0.5 text-[11px] font-bold text-blue-700">
               <ShieldCheck className="h-3.5 w-3.5" /> Verified Customer Account
             </span>
+            <div className="mt-2 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 transition"
+              >
+                {avatarFile ? 'Change Photo' : 'Upload Photo'}
+              </button>
+              {avatarFile && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAvatarFile(null);
+                    setAvatarPreview('');
+                    if (fileInputRef.current) fileInputRef.current.value = '';
+                  }}
+                  className="rounded-lg px-2 py-1.5 text-[11px] font-bold text-rose-600 hover:bg-rose-50 transition"
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+            {avatarFile && (
+              <p className="mt-1 text-[11px] text-amber-700">
+                New photo selected — press “Save Profile Changes” to upload it.
+              </p>
+            )}
           </div>
         </div>
 
