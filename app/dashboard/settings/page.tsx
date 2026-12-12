@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
 import {
   Settings,
   User,
@@ -21,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { getApiBaseUrl } from '@/lib/apiBase';
+import UserAvatar from '@/components/UserAvatar';
 
 export default function SettingsPage() {
   const router = useRouter();

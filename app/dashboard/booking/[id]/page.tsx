@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import { 
   Loader2, 
   MapPin, 
@@ -25,7 +26,16 @@ import {
 import { useAuthStore } from "@/store/authStore";
 import { getApiBaseUrl } from "@/lib/apiBase";
 import { servicesById } from "@/lib/services";
-import LiveTrackingMap from "@/components/LiveTrackingMap";
+
+// Leaflet-backed live map is heavy and below the fold — load it client-side only
+const LiveTrackingMap = dynamic(() => import("@/components/LiveTrackingMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-72 items-center justify-center rounded-3xl bg-slate-100 text-sm font-medium text-slate-500">
+      <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading live tracking map...
+    </div>
+  ),
+});
 
 interface BookingDetail {
   _id: string;
@@ -435,7 +445,7 @@ export default function BookingDetailPage() {
                   <div>
                     <h4 className="font-bold text-slate-900">Matching Nearest Professional Specialist...</h4>
                     <p className="mt-1 text-xs text-slate-600">
-                      Our dispatch system is assigning the closest verified specialist in your area. You will receive an SMS and email notification with their contact details immediately.
+                      Our dispatch system is assigning the closest verified specialist in your area. You will receive an email notification with their contact details as soon as a specialist is assigned.
                     </p>
                   </div>
                 </div>

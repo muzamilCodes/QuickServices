@@ -6,6 +6,7 @@ import { Toaster } from 'react-hot-toast';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import CookieConsent from '@/components/CookieConsent';
+import FloatingContact from '@/components/FloatingContact';
 import { useAuthStore } from '@/store/authStore';
 
 const authRoutes = new Set([
@@ -23,6 +24,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const hideChrome = pathname
     ? authRoutes.has(pathname) || pathname.startsWith('/dashboard')
     : false;
+  // Floating quick-contact shows only on public marketing pages
+  const showFloatingContact = Boolean(pathname) && !hideChrome && !pathname!.startsWith('/admin');
 
   useEffect(() => {
     checkAuth();
@@ -68,6 +71,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       {!hideChrome && <Navbar />}
       <main className={hideChrome ? '' : 'pt-20'}>{children}</main>
       {!hideChrome && <Footer />}
+      {showFloatingContact && <FloatingContact />}
       <CookieConsent />
       <Toaster position="top-right" />
     </>

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Service Offers & Discounts | QuickServices Kashmir',
+  title: 'Service Offers & Discounts in Kashmir',
   description:
     'Save on verified plumbing, electrical, and appliance repair with exclusive QuickServices offers across Srinagar, Handwara, and Kashmir.',
   alternates: {

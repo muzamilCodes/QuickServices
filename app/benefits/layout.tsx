@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Why Choose QuickServices | Safe Doorstep Maintenance',
+  title: 'Why Choose Us — Safe Doorstep Maintenance',
   description:
     'Discover why Kashmir homeowners trust QuickServices: 30-minute response, background-checked pros, OTP safety, and transparent upfront pricing.',
   alternates: {

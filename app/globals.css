@@ -3,6 +3,66 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ============================================================
+   BRAND DESIGN TOKENS
+   Canonical QuickServices palette + shape/spacing scale.
+   Defined as plain :root variables (always emitted, dark-mode
+   overridable) and mapped into `@theme inline` so utilities like
+   bg-brand / text-ink / border-line / rounded-card / min-h-tap
+   resolve to them. Colours checked for WCAG AA contrast.
+   ============================================================ */
+:root {
+  /* Brand */
+  --qs-brand: #0f62c9;        /* Primary Blue */
+  --qs-brand-strong: #0b4bb0; /* Pressed / hover primary */
+  --qs-navy: #0b2447;         /* Deep navy for headers */
+  --qs-cta: #f59e0b;          /* Accent Amber — the ONE primary CTA colour */
+  --qs-cta-strong: #d98a09;   /* CTA hover */
+
+  /* Feedback */
+  --qs-success: #16a34a;      /* Trust / success green */
+  --qs-danger: #dc2626;       /* Errors / destructive */
+
+  /* Neutrals (light) */
+  --qs-canvas: #f8fafc;       /* Page background */
+  --qs-ink: #0f172a;          /* Primary text */
+  --qs-ink-muted: #475569;    /* Secondary text */
+  --qs-line: #e2e8f0;         /* Borders */
+
+  /* Shape & spacing */
+  --qs-radius-card: 16px;     /* 12–16px card corners */
+  --qs-radius-field: 12px;    /* Inputs / small buttons */
+  --qs-tap: 44px;             /* Minimum tap target */
+}
+
+/* Dark-mode token overrides keep the same names so utilities follow */
+html.dark,
+[data-theme="dark"] {
+  --qs-canvas: #0b1220;       /* Dark page background */
+  --qs-surface: #111a2e;      /* Dark card surface */
+  --qs-ink: #e5e7eb;          /* Dark text */
+  --qs-ink-muted: #94a3b8;    /* Dark secondary text */
+  --qs-line: rgba(255, 255, 255, 0.1);
+}
+
+@theme inline {
+  --color-brand: var(--qs-brand);
+  --color-brand-strong: var(--qs-brand-strong);
+  --color-navy: var(--qs-navy);
+  --color-cta: var(--qs-cta);
+  --color-cta-strong: var(--qs-cta-strong);
+  --color-success: var(--qs-success);
+  --color-danger: var(--qs-danger);
+  --color-canvas: var(--qs-canvas);
+  --color-ink: var(--qs-ink);
+  --color-ink-muted: var(--qs-ink-muted);
+  --color-line: var(--qs-line);
+
+  --radius-card: var(--qs-radius-card);
+  --radius-field: var(--qs-radius-field);
+  --spacing-tap: var(--qs-tap);
+}
+
+/* ============================================================
    ORIGINAL THEME (DEFAULT / LIGHT) — CSS Variables
    ============================================================ */
 :root,
@@ -15,8 +75,8 @@ html.light,
   --foreground: #1d1d1f;
   --muted: #61616b;
   --line: rgba(21, 21, 27, 0.08);
-  --brand: #1565c0;
-  --brand-strong: #0e4f99;
+  --brand: #0f62c9;
+  --brand-strong: #0b4bb0;
   --accent: #ff8a3d;
   --hero: #dff0ff;
   --border: rgba(21, 21, 27, 0.08);

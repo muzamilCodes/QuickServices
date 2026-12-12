@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import Image from 'next/image';
 import { 
   Search, 
@@ -16,7 +17,7 @@ import {
   ShieldCheck,
   RotateCcw
 } from 'lucide-react';
-import { allServices, Service } from '@/lib/services';
+import { allServices, servicesById, Service } from '@/lib/services';
 import { getApiBaseUrl } from '@/lib/apiBase';
 
 const categories = [
@@ -143,6 +144,8 @@ export default function ServicesCatalog({
 
   // Filters state
   const [search, setSearch] = useState('');
+  // Debounced copy of search so filtering doesn't run on every keystroke
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All Categories');
   const [selectedPriceRange, setSelectedPriceRange] = useState('All Prices');
   const [selectedRating, setSelectedRating] = useState('All Ratings');
@@ -152,6 +155,11 @@ export default function ServicesCatalog({
   const [popularOnly, setPopularOnly] = useState(false);
   const [expressDispatchOnly, setExpressDispatchOnly] = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(t);
+  }, [search]);
 
   // Dynamic Categories including live ones
   const dynamicCategories = useMemo(() => {
@@ -191,13 +199,14 @@ export default function ServicesCatalog({
   // Filter & Sort Logic
   const filteredServices = useMemo(() => {
     return servicesList.filter((service) => {
-      // Search filter
+      // Search filter (debounced so it doesn't recompute on every keystroke)
+      const q = debouncedSearch.toLowerCase();
       const matchesSearch = 
-        !search.trim() ||
-        service.name.toLowerCase().includes(search.toLowerCase()) ||
-        service.description.toLowerCase().includes(search.toLowerCase()) ||
-        service.category.toLowerCase().includes(search.toLowerCase()) ||
-        (service.details && service.details.some(d => d.toLowerCase().includes(search.toLowerCase())));
+        !debouncedSearch.trim() ||
+        service.name.toLowerCase().includes(q) ||
+        service.description.toLowerCase().includes(q) ||
+        service.category.toLowerCase().includes(q) ||
+        (service.details && service.details.some(d => d.toLowerCase().includes(q)));
 
       // Category filter
       const matchesCategory = 
@@ -210,7 +219,7 @@ export default function ServicesCatalog({
 
       // Rating filter
       const currentRating = ratingFilters.find((r) => r.label === selectedRating);
-      const matchesRating = !currentRating || service.rating >= currentRating.min;
+      const matchesRating = !currentRating || (service.rating ?? 0) >= currentRating.min;
 
       // Popular filter
       const matchesPopular = !popularOnly || service.popular;
@@ -226,7 +235,7 @@ export default function ServicesCatalog({
       if (sortBy === 'Price: High to Low') return b.numericPrice - a.numericPrice;
       return 0;
     });
-  }, [servicesList, search, selectedCategory, selectedPriceRange, selectedRating, popularOnly, expressDispatchOnly, sortBy]);
+  }, [servicesList, debouncedSearch, selectedCategory, selectedPriceRange, selectedRating, popularOnly, expressDispatchOnly, sortBy]);
 
   // Active filter pills
   const activeFilters = useMemo(() => {
@@ -659,7 +668,7 @@ export default function ServicesCatalog({
                         src={service.image || 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80'}
                         alt={`${service.name} - QuickServices Verified Home Service Kashmir`}
                         fill
-                        unoptimized
+                        sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw"
                         className="object-cover transition duration-500 group-hover:scale-105"
                         onError={(e) => {
                           (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80';
@@ -682,7 +691,13 @@ export default function ServicesCatalog({
                     <div className="p-5 flex flex-col flex-1 justify-between space-y-4">
                       <div>
                         <h3 className="font-extrabold text-base text-slate-900 dark:text-white group-hover:text-[#4f9cff] transition leading-snug">
-                          {service.name}
+                          {service.id && servicesById[service.id] ? (
+                            <Link href={`/services/${service.id}`} className="hover:underline">
+                              {service.name}
+                            </Link>
+                          ) : (
+                            service.name
+                          )}
                         </h3>
 
                         {service.submittedBy && (

@@ -14,7 +14,7 @@ interface BreadcrumbsProps {
 }
 
 export default function Breadcrumbs({ items }: BreadcrumbsProps) {
-  const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://quick-services-indol.vercel.app';
+  const BASE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://quick-services-beta.vercel.app';
 
   const schemaItems = [
     { name: 'Home', href: '/' },

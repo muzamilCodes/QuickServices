@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import Link from 'next/link';
 import { 
@@ -25,9 +26,19 @@ import { useAuthStore } from '@/store/authStore';
 import { getApiBaseUrl } from '@/lib/apiBase';
 import { toLocalDateInput } from '@/lib/utils';
 import Breadcrumbs from '@/components/Breadcrumbs';
-import CustomerLocationPicker, { LocationData } from '@/components/CustomerLocationPicker';
+import type { LocationData } from '@/components/CustomerLocationPicker';
 import ProviderCard, { ProviderDetails, AvailabilityInfo } from '@/components/ProviderCard';
-import WhatsAppShareModal from '@/components/WhatsAppShareModal';
+
+// Heavy, conditionally-rendered components — kept out of the initial bundle
+const CustomerLocationPicker = dynamic(() => import('@/components/CustomerLocationPicker'), {
+  ssr: false,
+  loading: () => (
+    <div className="flex h-56 items-center justify-center rounded-2xl bg-slate-100 text-sm font-medium text-slate-500">
+      Loading map picker...
+    </div>
+  ),
+});
+const WhatsAppShareModal = dynamic(() => import('@/components/WhatsAppShareModal'), { ssr: false });
 
 function BookingPageContent() {
   const router = useRouter();
@@ -293,6 +304,15 @@ function BookingPageContent() {
 
       const data = await res.json();
       if (data.success) {
+        // Booking-conversion tracking (GA4) — fired only on a verified, confirmed booking
+        if (typeof window !== 'undefined' && typeof (window as any).gtag === 'function') {
+          (window as any).gtag('event', 'booking_confirmed', {
+            service_id: serviceData?.id || serviceIdParam || 'unknown',
+            service_name: serviceData?.name || 'Home Service',
+            value: data.booking?.amount || serviceData?.numericPrice || 0,
+            currency: 'INR',
+          });
+        }
         setShowOTP(false);
         if (data.booking?._id) {
           setCreatedBookingId(data.booking._id);

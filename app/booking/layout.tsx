@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Book a Verified Service Specialist | QuickServices Kashmir',
+  title: 'Book a Verified Service Specialist',
   description:
     'Book verified plumbers, electricians, cleaners, and appliance technicians in Kashmir. Select your date, get instant OTP confirmation, and track live.',
   alternates: {

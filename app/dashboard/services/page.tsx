@@ -2,7 +2,14 @@
 
 import ServicesCatalog from '@/components/ServicesCatalog';
 import Breadcrumbs from '@/components/Breadcrumbs';
-import { Sparkles, ShieldCheck, Clock3 } from 'lucide-react';
+import { ShieldCheck, Clock3, BadgeCheck, IndianRupee } from 'lucide-react';
+
+const TRUST_BADGES = [
+  { icon: BadgeCheck, label: 'ID-Verified Specialists', tone: 'text-blue-600' },
+  { icon: ShieldCheck, label: 'Background-Checked', tone: 'text-emerald-600' },
+  { icon: Clock3, label: '30-min Express Dispatch', tone: 'text-blue-600' },
+  { icon: IndianRupee, label: '₹0 Advance · Pay After Service', tone: 'text-emerald-600' },
+];
 
 export default function ServicesPage() {
   return (
@@ -21,16 +28,23 @@ export default function ServicesPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-4 text-xs text-slate-600">
-              <div className="flex items-center gap-1.5 rounded-2xl bg-white p-3 border border-slate-200 shadow-sm">
-                <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                <span className="font-semibold">OTP Verified Booking</span>
-              </div>
-              <div className="flex items-center gap-1.5 rounded-2xl bg-white p-3 border border-slate-200 shadow-sm">
-                <Clock3 className="h-4 w-4 text-blue-600" />
-                <span className="font-semibold">30-min Express Dispatch</span>
-              </div>
+            <div className="inline-flex items-center gap-1.5 rounded-2xl bg-white p-3 border border-slate-200 shadow-sm text-xs text-slate-600">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              <span className="font-semibold">OTP-Secured Booking</span>
             </div>
+          </div>
+
+          {/* Trust badges strip */}
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {TRUST_BADGES.map(({ icon: Icon, label, tone }) => (
+              <div
+                key={label}
+                className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 shadow-sm"
+              >
+                <Icon className={`h-4 w-4 shrink-0 ${tone}`} />
+                <span className="text-xs font-semibold text-slate-700">{label}</span>
+              </div>
+            ))}
           </div>
         </div>
       </section>

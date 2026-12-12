@@ -5,7 +5,7 @@ import { ShieldCheck, Lock, Eye, FileText, Smartphone, Mail, MapPin } from 'luci
 import Breadcrumbs from '@/components/Breadcrumbs';
 
 export const metadata: Metadata = {
-  title: 'Privacy Policy | QuickServices Kashmir',
+  title: 'Privacy Policy',
   description:
     'Learn how QuickServices collects, uses, and safeguards your personal data, phone number, and live GPS location when ordering verified home services.',
   alternates: {
@@ -71,9 +71,9 @@ export default function PrivacyPage() {
               <p>Your data is used strictly for legitimate operational purposes:</p>
               <ul className="list-disc pl-5 space-y-1.5 text-slate-700">
                 <li>To dispatch verified specialists to your requested home address within our 30-minute target window.</li>
-                <li>To send single-use OTP codes to authenticate bookings and prevent fraudulent service orders.</li>
+                <li>To send single-use OTP codes to your registered email inbox to authenticate bookings and prevent fraudulent service orders.</li>
                 <li>To facilitate in-app live location updates during active service delivery.</li>
-                <li>To provide customer support, dispute resolution, and booking status notifications via SMS and email.</li>
+                <li>To provide customer support, dispute resolution, and booking status notifications via email.</li>
                 <li>To comply with statutory legal requirements and maintain platform security.</li>
               </ul>
             </div>

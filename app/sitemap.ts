@@ -70,9 +70,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
   ];
 
-  // Service deep links for SEO indexing
+  // Service detail pages for SEO indexing
   const serviceRoutes: MetadataRoute.Sitemap = allServices.map((service) => ({
-    url: `${BASE_URL}/booking?service=${encodeURIComponent(service.id)}`,
+    url: `${BASE_URL}/services/${encodeURIComponent(service.id)}`,
     lastModified: currentDate,
     changeFrequency: 'weekly',
     priority: 0.8,

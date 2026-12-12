@@ -5,7 +5,7 @@ import { FileText, ShieldAlert, CheckCircle2, IndianRupee, Ban, Scale, Mail } fr
 import Breadcrumbs from '@/components/Breadcrumbs';
 
 export const metadata: Metadata = {
-  title: 'Terms & Conditions | QuickServices Kashmir',
+  title: 'Terms & Conditions',
   description:
     'Review the official terms of service, customer responsibilities, service warranties, and provider standards for QuickServices platform.',
   alternates: {
@@ -107,6 +107,13 @@ export default function TermsPage() {
             <div className="space-y-3 text-sm text-slate-600 leading-relaxed">
               <p>
                 Customers can cancel or reschedule an order at zero cost before a specialist has departed. If cancellation occurs after the technician is already on-the-way, a nominal travel compensation fee may be applied to support the specialist.
+              </p>
+              <p>
+                <strong className="text-slate-900">Refunds:</strong> QuickServices works on a pay-after-service
+                basis with ₹0 advance, so standard bookings have nothing to refund. If you pre-approved and paid an
+                additional charge for extra work that was not completed, that amount is refunded to the original
+                payment method within 5–7 business days. Raise any refund request through the support desk within
+                48 hours of the visit.
               </p>
             </div>
           </div>
