@@ -6,7 +6,8 @@ import JsonLd from '@/components/JsonLd';
 import { ThemeProvider } from '@/components/ThemeProvider';
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://quick-services-beta.vercel.app';
-const GA_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || 'G-QUICKSERV01';
+// Only load analytics when a real measurement ID is configured — no placeholder script
+const GA_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 
 export const viewport: Viewport = {
   themeColor: '#0f62c9',
@@ -137,12 +138,12 @@ export default function RootLayout({
         {GA_ID && (
           <>
             <Script
-              strategy="afterInteractive"
+              strategy="lazyOnload"
               src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`}
             />
             <Script
               id="google-analytics"
-              strategy="afterInteractive"
+              strategy="lazyOnload"
               dangerouslySetInnerHTML={{
                 __html: `
                   window.dataLayer = window.dataLayer || [];
