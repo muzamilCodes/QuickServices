@@ -8,7 +8,7 @@ const ProviderService = require('../models/ProviderService');
 const AccountDeletionRequest = require('../models/AccountDeletionRequest');
 const { sendNotification } = require('../utilities/notificationService');
 const bcrypt = require('bcrypt');
-const { sendEmail } = require('../utilities/emailService');
+const { sendEmail, generateContactReplyTemplate } = require('../utilities/emailService');
 
 exports.getAllUsers = async (req, res) => {
     try {
@@ -1032,4 +1032,43 @@ exports.markContactRead = async (req, res) => {
     if (!contact) return res.status(404).json({ success: false, message: 'Contact not found' });
     res.json({ success: true, contact });
   } catch (error) { res.status(500).json({ success: false, message: error.message }); }
+};
+
+exports.replyToContact = async (req, res) => {
+  try {
+    const { contactId } = req.params;
+    const { message } = req.body;
+
+    const replyMessage = (message || '').trim();
+    if (!replyMessage) {
+      return res.status(400).json({ success: false, message: 'Reply message is required.' });
+    }
+
+    const contact = await Contact.findById(contactId);
+    if (!contact) return res.status(404).json({ success: false, message: 'Contact not found' });
+    if (!contact.email) {
+      return res.status(400).json({ success: false, message: 'This message has no email address to reply to.' });
+    }
+
+    const { html, text } = generateContactReplyTemplate(contact, replyMessage);
+    const subject = `Re: ${contact.topic || 'Your QuickServices message'}`;
+
+    try {
+      await sendEmail(contact.email, subject, html, text);
+    } catch (mailErr) {
+      console.error('replyToContact email failed:', mailErr?.message || mailErr);
+      return res.status(502).json({ success: false, message: 'Reply saved but the email could not be delivered. Please try again.' });
+    }
+
+    contact.isRead = true;
+    contact.status = 'replied';
+    contact.adminNote = replyMessage;
+    contact.repliedAt = new Date();
+    await contact.save();
+
+    res.json({ success: true, message: 'Reply sent to the customer.', contact });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: error.message });
+  }
 };

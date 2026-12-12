@@ -251,7 +251,51 @@ const generateBookingTemplate = (booking, isForAdmin = false) => {
   return { html, text };
 };
 
+// Helper: Generates an Admin reply email for a contact-form message
+const generateContactReplyTemplate = (contact, replyMessage) => {
+  const escape = (s = '') => String(s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const name = escape(contact.name || 'there');
+  const topic = escape(contact.topic || 'General support');
+  const original = escape(contact.message || '');
+  const reply = escape(replyMessage || '').replace(/\n/g, '<br>');
+
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>QuickServices Reply</title></head>
+    <body style="margin:0;padding:0;background-color:#f4f6f8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+      <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#f4f6f8;padding:30px 15px;">
+        <tr><td align="center">
+          <table border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width:560px;background-color:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 4px 12px rgba(0,0,0,0.06);">
+            <tr><td style="background:linear-gradient(135deg,#0f62c9,#ff8a3d);padding:24px 30px;">
+              <h1 style="margin:0;color:#ffffff;font-size:22px;font-weight:700;">QuickServices Support</h1>
+              <p style="margin:4px 0 0 0;color:rgba(255,255,255,0.9);font-size:13px;">We've replied to your message</p>
+            </td></tr>
+            <tr><td style="padding:30px;">
+              <p style="margin:0 0 18px 0;color:#1e293b;font-size:16px;font-weight:600;">Hi ${name},</p>
+              <p style="margin:0 0 20px 0;color:#475569;font-size:15px;line-height:1.6;">Thanks for reaching out about <strong>${topic}</strong>. Here is our response:</p>
+              <div style="background-color:#f0f7ff;border-left:4px solid #0f62c9;border-radius:8px;padding:16px 18px;margin-bottom:22px;color:#0f172a;font-size:15px;line-height:1.6;">${reply}</div>
+              ${original ? `
+              <p style="margin:0 0 8px 0;color:#94a3b8;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;">Your original message</p>
+              <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:14px 16px;color:#475569;font-size:14px;line-height:1.5;">${original}</div>` : ''}
+              <p style="margin:22px 0 0 0;color:#475569;font-size:14px;line-height:1.6;">Need anything else? Just reply to this email or call us at <a href="tel:+919682645127" style="color:#0f62c9;text-decoration:none;font-weight:600;">+91 96826 45127</a>.</p>
+            </td></tr>
+            <tr><td style="background-color:#f8fafc;padding:18px 30px;text-align:center;border-top:1px solid #e2e8f0;">
+              <p style="margin:0;color:#94a3b8;font-size:12px;">© ${new Date().getFullYear()} QuickServices Platform. All rights reserved.</p>
+            </td></tr>
+          </table>
+        </td></tr>
+      </table>
+    </body>
+    </html>`;
+  const text = `Hi ${contact.name || 'there'},\n\nThanks for contacting QuickServices about "${contact.topic || 'General support'}".\n\nOur reply:\n${replyMessage || ''}\n\nYour original message:\n${contact.message || ''}\n\nNeed anything else? Call +91 96826 45127.`;
+  return { html, text };
+};
+
 module.exports = sendEmail;
 module.exports.sendEmail = sendEmail;
 module.exports.generateOtpTemplate = generateOtpTemplate;
 module.exports.generateBookingTemplate = generateBookingTemplate;
+module.exports.generateContactReplyTemplate = generateContactReplyTemplate;

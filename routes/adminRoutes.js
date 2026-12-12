@@ -36,7 +36,8 @@ const {
     getComplaints,
     updateComplaintStatus,
     getAnalytics,
-    markContactRead
+    markContactRead,
+    replyToContact
 } = require('../controllers/adminController');
 
 const {
@@ -80,6 +81,7 @@ router.delete('/offers/:id', deleteOffer);
 router.get('/contacts', getContacts);
 router.delete('/contacts/:contactId', deleteContact);
 router.put('/contacts/:contactId', markContactRead);
+router.post('/contacts/:contactId/reply', replyToContact);
 
 // Complaints & analytics
 router.get('/complaints', getComplaints);
