@@ -20,6 +20,18 @@ import {
 import { allServices, servicesById, Service } from '@/lib/services';
 import { getApiBaseUrl } from '@/lib/apiBase';
 
+const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80';
+
+// Next's image optimizer rejects loopback hosts and data: URLs, so those load directly.
+const isUnoptimizable = (src: string) =>
+  src.startsWith('data:') || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(src);
+
+const resolveServiceImage = (raw: unknown, apiBase: string) => {
+  if (typeof raw !== 'string' || !raw.trim() || raw === 'null' || raw === 'undefined') return '';
+  if (raw.startsWith('/')) return `${apiBase}${raw}`;
+  return raw;
+};
+
 const categories = [
   { name: 'All Categories', icon: '✨' },
   { name: 'Plumbing', icon: '🔧' },
@@ -109,7 +121,7 @@ export default function ServicesCatalog({
               color: staticMatch?.color || 'from-blue-500 to-indigo-700',
               category: s.category || staticMatch?.category || 'General Maintenance',
               popular: s.isProviderSubmitted ? false : (staticMatch?.popular ?? true),
-              image: s.image || staticMatch?.image || 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80',
+              image: resolveServiceImage(s.image, API_URL) || staticMatch?.image || FALLBACK_IMAGE,
               isProviderSubmitted: Boolean(s.isProviderSubmitted),
               submittedBy: s.submittedBy || '',
             };
@@ -155,6 +167,7 @@ export default function ServicesCatalog({
   const [popularOnly, setPopularOnly] = useState(false);
   const [expressDispatchOnly, setExpressDispatchOnly] = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [brokenImages, setBrokenImages] = useState<ReadonlySet<string>>(() => new Set());
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search), 300);
@@ -657,22 +670,26 @@ export default function ServicesCatalog({
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-                {filteredServices.slice(0, visibleCount).map((service, idx) => (
+                {filteredServices.slice(0, visibleCount).map((service, idx) => {
+                  const cardKey = `${service.id || service._id || 'service'}-${idx}`;
+                  const imageSrc = brokenImages.has(cardKey) ? FALLBACK_IMAGE : service.image;
+                  return (
                   <div
-                    key={`${service.id || service._id || 'service'}-${idx}`}
+                    key={cardKey}
                     className="group flex flex-col justify-between overflow-hidden rounded-3xl border border-slate-200 dark:border-white/8 shadow-sm transition hover:shadow-xl hover:shadow-black/30 hover:-translate-y-1 duration-300 bg-white dark:bg-[#161b22]"
                   >
                     {/* Image Header */}
                     <div className="relative h-44 w-full overflow-hidden bg-slate-100">
                       <Image
-                        src={service.image || 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80'}
+                        src={imageSrc}
                         alt={`${service.name} - QuickServices Verified Home Service Kashmir`}
                         fill
+                        unoptimized={isUnoptimizable(imageSrc)}
                         sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw"
                         className="object-cover transition duration-500 group-hover:scale-105"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80';
-                        }}
+                        onError={() =>
+                          setBrokenImages((prev) => (prev.has(cardKey) ? prev : new Set(prev).add(cardKey)))
+                        }
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-slate-950/40 via-transparent to-transparent" />
                       
@@ -747,7 +764,8 @@ export default function ServicesCatalog({
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
 
                 {/* Load More — reveal the rest of the catalog in steps */}
                 {visibleCount < filteredServices.length && (

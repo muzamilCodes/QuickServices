@@ -239,10 +239,12 @@ export default function ProviderDashboardPage() {
   };
 
   const handleServiceImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error('Image size must be less than 10MB');
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image size must be less than 5MB');
+      input.value = '';
       return;
     }
 
@@ -270,8 +272,13 @@ export default function ProviderDashboardPage() {
         toast.success('Service photo uploaded successfully!');
         return;
       }
+      throw new Error(data.message || 'Upload rejected');
     } catch {
-      // already set base64 preview via reader
+      // A base64 placeholder would be rejected on save, so drop it and tell the provider
+      setNewService((prev) => ({ ...prev, image: '' }));
+      toast.error('Photo could not be uploaded. Please try a smaller image.');
+    } finally {
+      input.value = '';
     }
   };
 
@@ -508,10 +515,12 @@ export default function ProviderDashboardPage() {
 
   // Image upload for editing a service
   const handleEditServiceImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error('Image size must be less than 10MB');
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image size must be less than 5MB');
+      input.value = '';
       return;
     }
     const reader = new FileReader();
@@ -534,9 +543,14 @@ export default function ProviderDashboardPage() {
         const fullUrl = data.url.startsWith('http') ? data.url : `${API_URL}${data.url}`;
         setEditServiceForm((prev) => ({ ...prev, image: fullUrl }));
         toast.success('Service photo uploaded!');
+        return;
       }
+      throw new Error(data.message || 'Upload rejected');
     } catch {
-      // preview already set
+      setEditServiceForm((prev) => ({ ...prev, image: '' }));
+      toast.error('Photo could not be uploaded. Please try a smaller image.');
+    } finally {
+      input.value = '';
     }
   };
 

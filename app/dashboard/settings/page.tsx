@@ -101,6 +101,12 @@ export default function SettingsPage() {
 
   useEffect(() => setHydrated(true), []);
 
+  const isAdmin = Boolean(user?.isAdmin || user?.role === 'admin');
+  const isProvider = user?.role === 'provider';
+  const homeHref = isAdmin ? '/admin' : isProvider ? '/dashboard/provider' : '/dashboard';
+  const backLabel = isAdmin ? 'Back to Admin Panel' : isProvider ? 'Back to Provider Workspace' : 'Back to Dashboard';
+  const accountLabel = isAdmin ? 'Admin Account' : isProvider ? 'Service Provider Account' : 'Verified Customer Account';
+
   // Handle Profile Image Selection
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -340,10 +346,10 @@ export default function SettingsPage() {
       {/* Header */}
       <div className="pb-4 border-b border-slate-200">
         <button
-          onClick={() => router.push('/dashboard')}
+          onClick={() => router.push(homeHref)}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 mb-2 transition"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Back to Dashboard
+          <ArrowLeft className="h-3.5 w-3.5" /> {backLabel}
         </button>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-950 flex items-center gap-2.5">
           <Settings className="h-7 w-7 text-blue-600" /> Account Settings & Profile
@@ -378,7 +384,7 @@ export default function SettingsPage() {
             <h2 className="text-lg font-black text-slate-950">{username}</h2>
             <p className="text-xs text-slate-500">{email}</p>
             <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-blue-50 px-3 py-0.5 text-[11px] font-bold text-blue-700">
-              <ShieldCheck className="h-3.5 w-3.5" /> Verified Customer Account
+              <ShieldCheck className="h-3.5 w-3.5" /> {accountLabel}
             </span>
             <div className="mt-2 flex items-center gap-2">
               <button

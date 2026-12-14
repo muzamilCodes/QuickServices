@@ -22,6 +22,7 @@ import {
   Sparkles,
   Info,
   Mail,
+  BriefcaseBusiness,
   ShieldCheck,
   CheckCircle2
 } from 'lucide-react';
@@ -41,6 +42,13 @@ const NAV_ITEMS = [
   { href: '/dashboard/settings', label: 'Settings', icon: Settings },
 ];
 
+// Providers get their own shell: the customer booking/account pages are not theirs
+const PROVIDER_NAV_ITEMS = [
+  { href: '/dashboard/provider', label: 'Workspace', icon: BriefcaseBusiness },
+  { href: '/dashboard/notifications', label: 'Notifications', icon: Bell, badge: true },
+  { href: '/dashboard/settings', label: 'Settings', icon: Settings },
+];
+
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -53,6 +61,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       router.push('/login');
     }
   }, [isAuthenticated, isLoading, router]);
+
+  // The dashboard home belongs to customers; other roles land on their own dashboard
+  useEffect(() => {
+    if (isLoading || !isAuthenticated || pathname !== '/dashboard') return;
+    if (user?.role === 'provider') router.replace('/dashboard/provider');
+    else if (user?.isAdmin || user?.role === 'admin') router.replace('/admin');
+  }, [isAuthenticated, isLoading, user, pathname, router]);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -83,6 +98,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const userName = user?.username || 'War Muzamil';
 
+  const isProvider = user?.role === 'provider';
+  const isAdmin = Boolean(user?.isAdmin || user?.role === 'admin');
+  const navItems = isProvider ? PROVIDER_NAV_ITEMS : NAV_ITEMS;
+  const tagline = isProvider ? 'Provider Workspace' : 'Home Support, Faster';
+
+  if (!isLoading && isAuthenticated && pathname === '/dashboard' && (isProvider || isAdmin)) {
+    return null;
+  }
+
   return (
     <div className="min-h-screen bg-[#f1f5f9] text-slate-800 antialiased font-sans flex flex-col">
       {/* ── TOP NAVBAR (as seen in screenshot) ────────────────────────── */}
@@ -104,7 +128,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               </div>
               <div>
                 <span className="text-lg font-black tracking-tight text-slate-950">QuickServices</span>
-                <span className="block text-[10px] font-semibold text-slate-400 -mt-1 tracking-wide">Home Support, Faster</span>
+                <span className="block text-[10px] font-semibold text-slate-400 -mt-1 tracking-wide">{tagline}</span>
               </div>
             </Link>
           </div>
@@ -166,7 +190,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {/* Desktop Sidebar (dark navy background matching screenshot) */}
         <aside className="hidden lg:flex lg:w-64 lg:flex-col shrink-0 bg-[#0c1833] text-white self-stretch flex-col justify-between">
           <div className="p-4 space-y-1">
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const Icon = item.icon;
               const active = isActive(item);
               return (
@@ -243,7 +267,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   </button>
                 </div>
                 <div className="space-y-1">
-                  {NAV_ITEMS.map((item) => {
+                  {navItems.map((item) => {
                     const Icon = item.icon;
                     const active = isActive(item);
                     return (

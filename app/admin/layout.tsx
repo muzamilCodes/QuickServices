@@ -31,7 +31,7 @@ const NAV_ITEMS = [
   { href: '/admin/deletions', label: 'Deletion Requests', icon: ShieldCheck },
   { href: '/admin/contacts', label: 'Contacts', icon: Headphones },
   { href: '/admin/complaints', label: 'Complaints', icon: CircleAlert },
-  { href: '/dashboard/settings', label: 'My Profile', icon: UserCog },
+  { href: '/admin/settings', label: 'My Profile', icon: UserCog },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -113,7 +113,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
 
           <div className="flex items-center gap-2.5 rounded-full p-1 pl-1.5 pr-3">
-            <Link href="/dashboard/settings" className="flex items-center gap-2.5 rounded-full transition hover:opacity-80" title="Edit profile & photo">
+            <Link href="/admin/settings" className="flex items-center gap-2.5 rounded-full transition hover:opacity-80" title="Edit profile & photo">
               <UserAvatar
                 src={user?.profilePic}
                 name={adminName}
