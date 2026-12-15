@@ -85,7 +85,7 @@ exports.register = async (req, res) => {
 
       const emailSent = await sendOtpEmail(
         normalizedEmail,
-        `${otp} is your QuickServices verification code`,
+        'QuickServices: verify your account',
         otp,
         "Account Verification"
       );
@@ -115,7 +115,7 @@ exports.register = async (req, res) => {
 
     const emailSent = await sendOtpEmail(
       normalizedEmail,
-      `${otp} is your QuickServices verification code`,
+      'QuickServices: verify your account',
       otp,
       "Account Verification"
     );
@@ -228,7 +228,7 @@ exports.login = async (req, res) => {
       user.otp = newOtp;
       user.otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
       await user.save();
-      void sendOtpEmail(user.email, `${newOtp} is your QuickServices verification code`, newOtp, "Login Verification");
+      void sendOtpEmail(user.email, 'QuickServices: verify your account', newOtp, "Login Verification");
 
       return res.status(401).json({
         success: false,
@@ -313,7 +313,7 @@ exports.updateProfile = async (req, res) => {
       const { html, text } = generateOtpTemplate(otp, 'Verify Your New Email Address');
       await sendEmail(
         normalizedNewEmail,
-        `${otp} is your QuickServices email change code`,
+        'QuickServices: verify your new email address',
         html,
         text
       );
@@ -447,7 +447,7 @@ exports.sendOTP = async (req, res) => {
     const { html, text } = generateOtpTemplate(otp, "Login Verification");
     await sendEmail(
       email,
-      `${otp} is your QuickServices login code`,
+      'QuickServices: your login verification code',
       html,
       text
     );
@@ -574,7 +574,7 @@ exports.resendOTP = async (req, res) => {
 
     const emailSent = await sendOtpEmail(
       email,
-      `${otp} is your QuickServices verification code`,
+      'QuickServices: your new verification code',
       otp,
       "New Verification Code"
     );
@@ -633,12 +633,12 @@ exports.forgotPass = async (req, res) => {
 
     const emailSent = await sendOtpEmail(
       normalizedEmail,
-      `${otp} is your QuickServices password reset code`,
+      'QuickServices: your password reset code',
       otp,
       "Password Reset Code"
     );
 
-    console.log(`Reset OTP generated for ${normalizedEmail}: ${otp} (emailSent: ${emailSent})`);
+    console.log(`Reset OTP generated for ${normalizedEmail} (emailSent: ${emailSent})`);
 
     if (!emailSent) {
       return res.status(500).json({

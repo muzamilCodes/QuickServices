@@ -570,7 +570,7 @@ exports.approveProvider = async (req, res) => {
                 console.log(`Sending approval email to: ${recipient}`);
                 await sendEmail(
                     recipient,
-                    "🎉 QuickServices: Your Service Provider Account Has Been Approved!",
+                    "QuickServices: Your Service Provider Account Has Been Approved!",
                     `<div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff;">
                         <h2 style="color: #0f62c9; margin-top: 0;">Congratulations, ${provider.name}!</h2>
                         <p style="font-size: 15px; color: #334155; line-height: 1.6;">Your Service Provider registration for <strong>${provider.category}</strong> has been <strong>APPROVED</strong> by QuickServices Admin.</p>

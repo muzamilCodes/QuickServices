@@ -179,8 +179,8 @@ const generateOtpTemplate = (otp, title = 'Security Verification') => {
 const generateBookingTemplate = (booking, isForAdmin = false) => {
   const serviceName = (booking.serviceType || 'Service').toUpperCase();
   const title = isForAdmin
-    ? `🔔 New Booking Alert: ${serviceName}`
-    : `🎉 Booking Confirmed: ${serviceName}`;
+    ? `New Booking Alert: ${serviceName}`
+    : `Booking Confirmed: ${serviceName}`;
 
   const html = `
     <!DOCTYPE html>

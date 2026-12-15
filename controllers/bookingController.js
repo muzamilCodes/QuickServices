@@ -1,7 +1,7 @@
 const Booking = require('../models/Booking');
 const Provider = require('../models/Provider');
 const { User } = require('../models/userModel');
-const { sendEmail, generateBookingTemplate } = require('../utilities/emailService');
+const { sendEmail, generateBookingTemplate, generateOtpTemplate } = require('../utilities/emailService');
 const WhatsAppService = require('../services/whatsappService');
 const loyaltyService = require('../utilities/loyaltyService');
 const { sendNotification } = require('../utilities/notificationService');
@@ -178,16 +178,12 @@ const createBooking = async (req, res) => {
 
     let emailSent = true;
     try {
+      const { html, text } = generateOtpTemplate(otp, 'Booking Verification');
       await sendEmail(
         user.email,
-        'Your Booking OTP',
-        `
-          <h2>Hello ${user.username || customerName},</h2>
-          <p>Your booking OTP is <strong>${otp}</strong>.</p>
-          <p>This OTP is valid for 10 minutes.</p>
-          <p>Service: <strong>${serviceType}</strong></p>
-          <p><strong>If the email is not in your inbox, please check Spam or Junk.</strong></p>
-        `,
+        'QuickServices: your booking verification code',
+        html,
+        text
       );
     } catch (emailError) {
       emailSent = false;
@@ -442,7 +438,7 @@ const verifyBookingOTP = async (req, res) => {
       const { html: adminHtml, text: adminText } = generateBookingTemplate(newBooking, true);
       await sendEmail(
         adminEmail,
-        `🔔 New Booking: ${newBooking.customerName} - ${newBooking.serviceType.toUpperCase()}`,
+        `New Booking: ${newBooking.customerName} - ${newBooking.serviceType.toUpperCase()}`,
         adminHtml,
         adminText
       );
