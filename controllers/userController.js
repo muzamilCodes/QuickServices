@@ -274,7 +274,8 @@ exports.login = async (req, res) => {
         profilePic: user.profilePic,
         isAdmin: isUserAdmin,
         role: effectiveRole,
-        isApproved: isProviderApproved
+        isApproved: isProviderApproved,
+        authProvider: user.authProvider || 'local'
       }
     });
 
@@ -414,7 +415,8 @@ exports.googleLogin = async (req, res) => {
         profilePic: user.profilePic,
         isAdmin: isUserAdmin,
         role: effectiveRole,
-        isApproved: isProviderApproved
+        isApproved: isProviderApproved,
+        authProvider: user.authProvider || 'local'
       }
     });
   } catch (error) {
@@ -457,8 +459,23 @@ exports.updateProfile = async (req, res) => {
         const cleanMobile = mobile.replace(/\D/g, '').slice(-10);
         if (cleanMobile.length === 10) currentUser.mobile = cleanMobile;
       }
-      if (req.file) currentUser.profilePic = `/uploads/${req.file.filename}`;
+      if (req.file) {
+        currentUser.profilePic = `/uploads/${req.file.filename}`;
+      } else if (req.body.removeProfilePic === 'true') {
+        currentUser.profilePic = '';
+      }
       await currentUser.save();
+
+      // Keep linked Provider profile in sync
+      const Provider = require('../models/Provider');
+      await Provider.findOneAndUpdate(
+        { userId },
+        {
+          ...(username ? { name: username.trim() } : {}),
+          ...(currentUser.mobile ? { phone: currentUser.mobile } : {}),
+          ...(req.file || req.body.removeProfilePic === 'true' ? { profilePicture: currentUser.profilePic } : {}),
+        }
+      );
 
       // Send OTP to the NEW email
       const { html, text } = generateOtpTemplate(otp, 'Verify Your New Email Address');
@@ -476,12 +493,14 @@ exports.updateProfile = async (req, res) => {
         pendingEmail: normalizedNewEmail,
         user: {
           _id: currentUser._id,
+          id: currentUser._id,
           username: currentUser.username,
           email: currentUser.email, // still old email until confirmed
-          mobile: currentUser.mobile,
-          profilePic: currentUser.profilePic,
+          mobile: currentUser.mobile || '',
+          profilePic: currentUser.profilePic || '',
           isAdmin: currentUser.isAdmin,
           role: currentUser.role,
+          authProvider: currentUser.authProvider || 'local',
         },
       });
     }
@@ -490,12 +509,29 @@ exports.updateProfile = async (req, res) => {
     const updateData = {};
     if (username) updateData.username = username.trim();
     if (mobile) {
-      const cleanMobile = mobile.replace(/\D/g, '').slice(-10);
+      const cleanMobile = String(mobile).replace(/\D/g, '').slice(-10);
       if (cleanMobile.length === 10) updateData.mobile = cleanMobile;
     }
-    if (req.file) updateData.profilePic = `/uploads/${req.file.filename}`;
+    if (req.file) {
+      updateData.profilePic = `/uploads/${req.file.filename}`;
+    } else if (req.body.removeProfilePic === 'true') {
+      updateData.profilePic = '';
+    }
 
     const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true }).select('-password -otp -otpExpiry -pendingEmailOtp -pendingEmailOtpExpiry');
+
+    // Keep linked Provider profile in sync
+    if (updatedUser) {
+      const Provider = require('../models/Provider');
+      await Provider.findOneAndUpdate(
+        { userId },
+        {
+          ...(updateData.username ? { name: updateData.username } : {}),
+          ...(updateData.mobile ? { phone: updateData.mobile } : {}),
+          ...(updateData.profilePic !== undefined ? { profilePicture: updateData.profilePic } : {}),
+        }
+      );
+    }
 
     return res.status(200).json({
       success: true,
@@ -960,7 +996,7 @@ exports.changeUsername = async (req, res) => {
 exports.verifyUser = async (req, res) => {
   try {
     const userId = req.userId;
-    const user = await User.findById(userId).select("-password -otp -otpExpiry");
+    const user = await User.findById(userId).select("-password -otp -otpExpiry -pendingEmailOtp -pendingEmailOtpExpiry");
     if (user) return res.status(200).json({ message: "User Verified", payload: user });
     return res.status(400).json({ message: "User not found" });
   } catch (error) {
@@ -1281,8 +1317,10 @@ exports.deleteMyAccount = async (req, res) => {
     const user = await User.findById(userId);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
 
-    const isMatch = await bcrypt.compare(String(password), user.password);
-    if (!isMatch) return res.status(400).json({ success: false, message: 'Incorrect password' });
+    if (user.authProvider !== 'google' || user.password) {
+      const isMatch = await bcrypt.compare(String(password), user.password || '');
+      if (!isMatch) return res.status(400).json({ success: false, message: 'Incorrect password' });
+    }
 
     const Booking = require('../models/Booking');
     const activeCount = await Booking.countDocuments({

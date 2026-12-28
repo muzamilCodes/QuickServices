@@ -211,7 +211,14 @@ exports.updateMyProfile = async (req, res) => {
         ];
 
         for (const field of allowedFields) {
-            if (req.body[field] !== undefined) {
+            if (req.body[field] === undefined) continue;
+            if (field === 'location' && typeof req.body.location === 'object' && req.body.location !== null) {
+                const existingLoc = provider.location?.toObject ? provider.location.toObject() : (provider.location || {});
+                provider.location = {
+                    ...existingLoc,
+                    ...req.body.location,
+                };
+            } else {
                 provider[field] = req.body[field];
             }
         }
@@ -233,16 +240,31 @@ exports.updateMyProfile = async (req, res) => {
 
         await provider.save();
 
-        // Also update corresponding user fields
+        // Also update corresponding user fields and return safe user object for UI sync
+        let safeUser = null;
         const user = await User.findById(userId);
         if (user) {
-            if (req.body.name) user.username = req.body.name;
-            if (req.body.profilePicture) user.profilePic = req.body.profilePicture;
-            if (req.body.phone) user.mobile = req.body.phone.replace(/\D/g, "").slice(-10);
+            if (req.body.name) user.username = String(req.body.name).trim();
+            if (req.body.profilePicture !== undefined) user.profilePic = req.body.profilePicture;
+            if (req.body.phone) {
+                const cleanPhone = String(req.body.phone).replace(/\D/g, "").slice(-10);
+                if (cleanPhone.length === 10) user.mobile = cleanPhone;
+            }
             await user.save();
+            safeUser = {
+                id: user._id,
+                _id: user._id,
+                username: user.username,
+                email: user.email,
+                mobile: user.mobile || '',
+                profilePic: user.profilePic || '',
+                isAdmin: Boolean(user.isAdmin),
+                role: user.role || 'provider',
+                authProvider: user.authProvider || 'local',
+            };
         }
 
-        return res.json({ success: true, message: 'Profile updated successfully', provider });
+        return res.json({ success: true, message: 'Profile updated successfully', provider, user: safeUser });
     } catch (error) {
         console.error('updateMyProfile error:', error);
         return res.status(500).json({ success: false, message: error.message });
