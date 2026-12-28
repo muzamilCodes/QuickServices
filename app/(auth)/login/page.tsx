@@ -19,6 +19,7 @@ import {
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/authStore";
 import { getApiBaseUrl } from "@/lib/apiBase";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
 
 const emptySubscribe = () => () => {};
 
@@ -278,6 +279,22 @@ function LoginForm() {
             )}
           </button>
         </form>
+
+        {/* Google Sign-In */}
+        <div className="mt-4">
+          <div className="relative my-4 flex items-center">
+            <div className="flex-grow border-t border-slate-200" />
+            <span className="mx-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              or
+            </span>
+            <div className="flex-grow border-t border-slate-200" />
+          </div>
+          <GoogleSignInButton
+            role={loginRole}
+            onPendingApproval={(msg) => setPendingNotice(msg)}
+            text="continue_with"
+          />
+        </div>
 
         {/* New to platform */}
         <div className="mt-5 pt-5 border-t border-slate-100">

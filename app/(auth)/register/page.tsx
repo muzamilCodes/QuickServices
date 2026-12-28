@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import toast from "react-hot-toast";
 import { getApiBaseUrl } from "@/lib/apiBase";
+import GoogleSignInButton from "@/components/GoogleSignInButton";
 
 const emptySubscribe = () => () => {};
 
@@ -387,6 +388,18 @@ export default function RegisterPage() {
                 )}
               </button>
             </form>
+
+            {/* Google Sign-Up */}
+            <div className="mt-4">
+              <div className="relative my-4 flex items-center">
+                <div className="flex-grow border-t border-slate-200" />
+                <span className="mx-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  or
+                </span>
+                <div className="flex-grow border-t border-slate-200" />
+              </div>
+              <GoogleSignInButton role="customer" text="signup_with" />
+            </div>
 
             <div className="mt-6 pt-5 border-t border-slate-100 text-center">
               <p className="text-xs text-slate-600">

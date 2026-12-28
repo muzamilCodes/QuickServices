@@ -40,7 +40,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
     const origFetch = window.fetch.bind(window);
     // Auth endpoints answer 401 for wrong credentials too — never auto-logout there.
-    const AUTH_WHITELIST = /\/user\/(login|register|verify-otp|resend-otp|send-otp|forgot-password|forgot-pass|reset-password|verify-reset-otp)(\?|$)/;
+    const AUTH_WHITELIST = /\/user\/(login|google|register|verify-otp|resend-otp|send-otp|forgot-password|forgot-pass|reset-password|verify-reset-otp)(\?|$)/;
 
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const res = await origFetch(input, init);
