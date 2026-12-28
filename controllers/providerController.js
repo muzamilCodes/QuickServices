@@ -4,8 +4,44 @@ const Booking = require('../models/Booking');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { sendNotification } = require('../utilities/notificationService');
+const { sendEmail, generateNotificationTemplate } = require('../utilities/emailService');
 
 const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Safely resolves the Provider doc linked to a user (only auto-linking unlinked legacy docs)
+const findProviderForUser = async (userId, { populateUser = false } = {}) => {
+    if (!userId) return null;
+    let query = Provider.findOne({ userId });
+    if (populateUser) query = query.populate('userId', 'username email mobile profilePic role');
+    let provider = await query;
+    if (provider) return provider;
+
+    const user = await User.findById(userId).select('email mobile');
+    if (!user) return null;
+
+    const orConditions = [];
+    if (user.email) orConditions.push({ email: user.email.toLowerCase().trim() });
+    if (user.mobile) orConditions.push({ phone: user.mobile });
+    if (orConditions.length === 0) return null;
+
+    let fallbackQuery = Provider.findOne({
+        $and: [
+            { $or: [{ userId: null }, { userId: { $exists: false } }] },
+            { $or: orConditions }
+        ]
+    });
+    if (populateUser) fallbackQuery = fallbackQuery.populate('userId', 'username email mobile profilePic role');
+    provider = await fallbackQuery;
+
+    if (provider && !provider.userId) {
+        provider.userId = user._id;
+        await provider.save();
+        if (populateUser) {
+            provider = await Provider.findById(provider._id).populate('userId', 'username email mobile profilePic role');
+        }
+    }
+    return provider;
+};
 
 // ===================== REGISTER PROVIDER =====================
 exports.registerProvider = async (req, res) => {
@@ -166,8 +202,7 @@ exports.registerProvider = async (req, res) => {
 // ===================== GET CURRENT PROVIDER PROFILE =====================
 exports.getMyProfile = async (req, res) => {
     try {
-        const userId = req.userId;
-        const provider = await Provider.findOne({ userId }).populate('userId', 'username email mobile profilePic role');
+        const provider = await findProviderForUser(req.userId, { populateUser: true });
 
         if (!provider) {
             return res.status(404).json({ success: false, message: 'Provider profile not found for this account.' });
@@ -184,7 +219,7 @@ exports.getMyProfile = async (req, res) => {
 exports.updateMyProfile = async (req, res) => {
     try {
         const userId = req.userId;
-        const provider = await Provider.findOne({ userId });
+        const provider = await findProviderForUser(userId);
 
         if (!provider) {
             return res.status(404).json({ success: false, message: 'Provider profile not found' });
@@ -340,25 +375,7 @@ exports.getProviderById = async (req, res) => {
 // ===================== GET PROVIDER'S ASSIGNED & AVAILABLE BOOKINGS =====================
 exports.getProviderBookings = async (req, res) => {
     try {
-        const userId = req.userId;
-        let provider = await Provider.findOne({ userId });
-
-        if (!provider) {
-            const user = await User.findById(userId);
-            if (user) {
-                provider = await Provider.findOne({
-                    $or: [
-                        { userId },
-                        { email: user.email ? user.email.toLowerCase().trim() : undefined },
-                        { phone: user.mobile ? user.mobile : undefined }
-                    ].filter(c => Object.values(c)[0] !== undefined)
-                });
-                if (provider && !provider.userId) {
-                    provider.userId = user._id;
-                    await provider.save();
-                }
-            }
-        }
+        const provider = await findProviderForUser(req.userId);
 
         if (!provider) {
             return res.status(404).json({ success: false, message: 'Provider record not found' });
@@ -421,14 +438,7 @@ exports.getProviderBookings = async (req, res) => {
 // ===================== PROVIDER TOGGLE AVAILABILITY / WORKING HOURS =====================
 exports.updateAvailability = async (req, res) => {
     try {
-        const userId = req.userId;
-        let provider = await Provider.findOne({ userId });
-        if (!provider) {
-            const user = await User.findById(userId);
-            if (user && user.email) {
-                provider = await Provider.findOne({ email: user.email.toLowerCase().trim() });
-            }
-        }
+        const provider = await findProviderForUser(req.userId);
         if (!provider) {
             return res.status(404).json({ success: false, message: 'Provider profile not found' });
         }
@@ -462,17 +472,10 @@ exports.updateAvailability = async (req, res) => {
 // ===================== PROVIDER ACCEPT OR REJECT BOOKING =====================
 exports.handleBookingAction = async (req, res) => {
     try {
-        const userId = req.userId;
         const { bookingId } = req.params;
         const { action, reason } = req.body; // 'accept' | 'reject', optional reason
 
-        let provider = await Provider.findOne({ userId });
-        if (!provider) {
-            const user = await User.findById(userId);
-            if (user && user.email) {
-                provider = await Provider.findOne({ email: user.email.toLowerCase().trim() });
-            }
-        }
+        const provider = await findProviderForUser(req.userId);
         if (!provider) {
             return res.status(404).json({ success: false, message: 'Provider not found' });
         }
@@ -490,6 +493,19 @@ exports.handleBookingAction = async (req, res) => {
         }
 
         if (action === 'accept') {
+            if (!provider.isApproved) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'Your provider profile is still pending admin approval. You cannot accept bookings yet.'
+                });
+            }
+            if (booking.provider && String(booking.provider) !== String(provider._id)) {
+                return res.status(409).json({
+                    success: false,
+                    message: 'This booking is already assigned to another service provider.'
+                });
+            }
+
             booking.provider = provider._id;
             booking.status = 'accepted';
             booking.assignedAt = new Date();
@@ -532,8 +548,38 @@ exports.handleBookingAction = async (req, res) => {
                 console.warn('Accept notification error:', notifErr.message);
             }
 
+            try {
+                const customer = await User.findById(booking.user).select('email username');
+                if (customer?.email) {
+                    const { html, text } = generateNotificationTemplate(
+                        `Booking Accepted (#${booking._id.toString().slice(-6)})`,
+                        [
+                            `Hi ${customer.username || booking.customerName || 'Customer'},`,
+                            `Good news! Specialist ${provider.name} has accepted your ${booking.serviceType} booking.`,
+                            provider.phone ? `Specialist phone: ${provider.phone}` : ''
+                        ],
+                        '#10b981'
+                    );
+                    await sendEmail(
+                        customer.email,
+                        `QuickServices: Booking Accepted (#${booking._id.toString().slice(-6)})`,
+                        html,
+                        text
+                    );
+                }
+            } catch (mailErr) {
+                console.warn('Accept email error:', mailErr?.message || mailErr);
+            }
+
             return res.json({ success: true, message: 'Booking accepted!', booking });
         } else if (action === 'reject') {
+            if (!booking.provider || String(booking.provider) !== String(provider._id)) {
+                return res.status(403).json({
+                    success: false,
+                    message: 'You can only decline bookings currently assigned to you.'
+                });
+            }
+
             const declineReason = reason || 'Provider is currently unavailable or booked.';
             booking.provider = null;
             booking.status = 'pending';
@@ -570,6 +616,49 @@ exports.handleBookingAction = async (req, res) => {
                 });
             } catch (notifErr) {
                 console.warn('Reject notification error:', notifErr.message);
+            }
+
+            try {
+                const customer = await User.findById(booking.user).select('email username');
+                if (customer?.email) {
+                    const { html, text } = generateNotificationTemplate(
+                        `Specialist Reassignment Needed (#${booking._id.toString().slice(-6)})`,
+                        [
+                            `Hi ${customer.username || booking.customerName || 'Customer'},`,
+                            `Specialist ${provider.name} could not attend your ${booking.serviceType} booking.`,
+                            `Reason: ${declineReason}`,
+                            'Our team is finding another available specialist for you.'
+                        ],
+                        '#f59e0b'
+                    );
+                    await sendEmail(
+                        customer.email,
+                        `QuickServices: Updating Specialist for Booking (#${booking._id.toString().slice(-6)})`,
+                        html,
+                        text
+                    );
+                }
+
+                const adminEmail = process.env.EMAIL_FROM;
+                if (adminEmail) {
+                    const { html, text } = generateNotificationTemplate(
+                        `Provider Declined Booking (#${booking._id.toString().slice(-6)})`,
+                        [
+                            `Provider ${provider.name} declined booking #${booking._id.toString().slice(-6)} (${booking.serviceType}).`,
+                            `Reason: ${declineReason}`,
+                            'Please reassign this booking from the Admin dashboard.'
+                        ],
+                        '#e11d48'
+                    );
+                    await sendEmail(
+                        adminEmail,
+                        `QuickServices Admin: Provider Declined Booking (#${booking._id.toString().slice(-6)})`,
+                        html,
+                        text
+                    );
+                }
+            } catch (mailErr) {
+                console.warn('Reject email error:', mailErr?.message || mailErr);
             }
 
             return res.json({ success: true, message: 'Booking declined. Customer and admin have been notified.', booking });
@@ -646,7 +735,7 @@ exports.submitServiceForApproval = async (req, res) => {
 
         // Find provider profile
         const ProviderService = require('../models/ProviderService');
-        const provider = await Provider.findOne({ userId: req.userId });
+        const provider = await findProviderForUser(req.userId);
         if (!provider) {
             return res.status(403).json({ success: false, message: 'Provider profile not found.' });
         }
@@ -710,6 +799,43 @@ exports.submitServiceForApproval = async (req, res) => {
         }
         await provider.save();
 
+        // Notify Admin in-app and via email about new service submission
+        try {
+            await sendNotification({
+                recipientRole: 'admin',
+                title: 'New Service Submitted for Approval',
+                message: `${provider.name} submitted "${submission.name}" (${submission.category}) for review.`,
+                type: 'system',
+                io: req.io
+            });
+        } catch (notifErr) {
+            console.warn('Service submission notification error:', notifErr?.message || notifErr);
+        }
+
+        try {
+            const adminEmail = process.env.EMAIL_FROM;
+            if (adminEmail) {
+                const { html, text } = generateNotificationTemplate(
+                    'New Service Awaiting Approval',
+                    [
+                        `Provider: ${provider.name} (${provider.email || 'no email'})`,
+                        `Service: ${submission.name} (${submission.category})`,
+                        `Estimated Total: ₹${submission.totalEstimatedPrice || submission.price || 0}`,
+                        `Description: ${submission.description}`
+                    ],
+                    '#f97316'
+                );
+                await sendEmail(
+                    adminEmail,
+                    `QuickServices Admin: Approve New Service - ${submission.name}`,
+                    html,
+                    text
+                );
+            }
+        } catch (mailErr) {
+            console.warn('Service submission email error:', mailErr?.message || mailErr);
+        }
+
         return res.status(201).json({
             success: true,
             message: 'Service submitted for admin approval. It will appear on the website once approved.',
@@ -725,7 +851,7 @@ exports.submitServiceForApproval = async (req, res) => {
 exports.getMyServiceSubmissions = async (req, res) => {
     try {
         const ProviderService = require('../models/ProviderService');
-        const provider = await Provider.findOne({ userId: req.userId });
+        const provider = await findProviderForUser(req.userId);
         if (!provider) return res.status(403).json({ success: false, message: 'Provider profile not found.' });
 
         const submissions = await ProviderService.find({ providerId: provider._id }).sort({ createdAt: -1 });
@@ -741,7 +867,7 @@ exports.updateCustomService = async (req, res) => {
     try {
         const { index } = req.params;
         const idx = parseInt(index, 10);
-        const provider = await Provider.findOne({ userId: req.userId });
+        const provider = await findProviderForUser(req.userId);
         if (!provider) return res.status(404).json({ success: false, message: 'Provider profile not found.' });
 
         if (!provider.customServices || isNaN(idx) || idx < 0 || idx >= provider.customServices.length) {
@@ -854,7 +980,7 @@ exports.deleteCustomService = async (req, res) => {
     try {
         const { index } = req.params;
         const idx = parseInt(index, 10);
-        const provider = await Provider.findOne({ userId: req.userId });
+        const provider = await findProviderForUser(req.userId);
         if (!provider) return res.status(404).json({ success: false, message: 'Provider profile not found.' });
 
         if (!provider.customServices || isNaN(idx) || idx < 0 || idx >= provider.customServices.length) {
@@ -895,7 +1021,7 @@ exports.deleteCustomService = async (req, res) => {
 exports.addStandardService = async (req, res) => {
     try {
         const { serviceId } = req.params;
-        const provider = await Provider.findOne({ userId: req.userId });
+        const provider = await findProviderForUser(req.userId);
         if (!provider) return res.status(404).json({ success: false, message: 'Provider profile not found.' });
 
         const cleanId = String(serviceId).toLowerCase().trim();
@@ -915,7 +1041,7 @@ exports.addStandardService = async (req, res) => {
 exports.removeStandardService = async (req, res) => {
     try {
         const { serviceId } = req.params;
-        const provider = await Provider.findOne({ userId: req.userId });
+        const provider = await findProviderForUser(req.userId);
         if (!provider) return res.status(404).json({ success: false, message: 'Provider profile not found.' });
 
         const cleanId = String(serviceId).toLowerCase().trim();

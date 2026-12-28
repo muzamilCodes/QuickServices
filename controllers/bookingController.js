@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const Booking = require('../models/Booking');
 const Provider = require('../models/Provider');
 const { User } = require('../models/userModel');
-const { sendEmail, generateBookingTemplate, generateOtpTemplate } = require('../utilities/emailService');
+const { sendEmail, generateBookingTemplate, generateNotificationTemplate, generateOtpTemplate } = require('../utilities/emailService');
 const WhatsAppService = require('../services/whatsappService');
 const loyaltyService = require('../utilities/loyaltyService');
 const { sendNotification } = require('../utilities/notificationService');
@@ -435,7 +435,7 @@ const verifyBookingOTP = async (req, res) => {
         );
       }
 
-      const adminEmail = process.env.EMAIL_FROM || 'warmuzamil113@gmail.com';
+      const adminEmail = process.env.EMAIL_FROM || 'Quickservices114@gmail.com';
       const { html: adminHtml, text: adminText } = generateBookingTemplate(newBooking, true);
       await sendEmail(
         adminEmail,
@@ -443,6 +443,20 @@ const verifyBookingOTP = async (req, res) => {
         adminHtml,
         adminText
       );
+
+      // Also notify the assigned Service Provider by email
+      if (
+        matchedProvider?.email &&
+        matchedProvider.email.toLowerCase().trim() !== adminEmail.toLowerCase().trim()
+      ) {
+        const { html: provHtml, text: provText } = generateBookingTemplate(newBooking, false, { forProvider: true });
+        await sendEmail(
+          matchedProvider.email,
+          `QuickServices: New Job Request (#${newBooking._id.toString().slice(-6)})`,
+          provHtml,
+          provText
+        );
+      }
     } catch (mailErr) {
       console.warn('Booking email dispatch skipped/failed:', mailErr?.message || mailErr);
     }
@@ -902,6 +916,33 @@ const updateBookingStatus = async (req, res) => {
           bookingId: booking._id,
           io: req.io
         });
+
+        // Also send email notification to the customer for key status changes
+        if (['on-the-way', 'in-progress', 'completed', 'cancelled'].includes(status)) {
+          try {
+            const customer = await User.findById(booking.user).select('email username');
+            if (customer?.email) {
+              const accent = status === 'completed' ? '#10b981' : (status === 'cancelled' ? '#e11d48' : '#0f62c9');
+              const { html, text } = generateNotificationTemplate(
+                `${statusTitles[status]} (#${booking._id.toString().slice(-6)})`,
+                [
+                  `Hi ${customer.username || booking.customerName || 'Customer'},`,
+                  statusMessages[status],
+                  `Service: ${booking.serviceType}`,
+                ],
+                accent
+              );
+              await sendEmail(
+                customer.email,
+                `QuickServices: ${statusTitles[status]} (#${booking._id.toString().slice(-6)})`,
+                html,
+                text
+              );
+            }
+          } catch (mailErr) {
+            console.warn('Status email dispatch failed:', mailErr?.message || mailErr);
+          }
+        }
       }
     } catch (notifErr) {
       console.warn('Status notification error:', notifErr.message);

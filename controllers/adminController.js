@@ -8,7 +8,7 @@ const ProviderService = require('../models/ProviderService');
 const AccountDeletionRequest = require('../models/AccountDeletionRequest');
 const { sendNotification } = require('../utilities/notificationService');
 const bcrypt = require('bcrypt');
-const { sendEmail, generateContactReplyTemplate } = require('../utilities/emailService');
+const { sendEmail, generateContactReplyTemplate, generateNotificationTemplate } = require('../utilities/emailService');
 
 const escapeHtml = (value) =>
     String(value ?? '')
@@ -951,6 +951,44 @@ exports.approveProviderService = async (req, res) => {
             await provider.save();
         }
 
+        // Notify provider in-app and via email about service approval
+        if (provider?.userId) {
+            try {
+                await sendNotification({
+                    recipient: provider.userId,
+                    recipientRole: 'provider',
+                    title: 'Service Approved',
+                    message: `Your service "${submission.name}" has been approved and is now live on QuickServices.`,
+                    type: 'system',
+                    io: req.io
+                });
+            } catch (notifErr) {
+                console.warn('Approve service notification error:', notifErr?.message || notifErr);
+            }
+        }
+        const approvedTargetEmail = provider?.email || submission.providerEmail;
+        if (approvedTargetEmail) {
+            try {
+                const { html, text } = generateNotificationTemplate(
+                    'Service Approved & Live',
+                    [
+                        `Hi ${provider?.name || submission.providerName || 'Provider'},`,
+                        `Great news! Your submitted service "${submission.name}" (${submission.category}) has been approved by the admin team and is now visible to customers.`,
+                        `Listed price: ₹${submission.totalEstimatedPrice || submission.price || 0}`
+                    ],
+                    '#10b981'
+                );
+                await sendEmail(
+                    approvedTargetEmail,
+                    `QuickServices: Service Approved - ${submission.name}`,
+                    html,
+                    text
+                );
+            } catch (mailErr) {
+                console.warn('Approve service email error:', mailErr?.message || mailErr);
+            }
+        }
+
         res.json({ success: true, message: 'Service approved and added to catalog' });
     } catch (error) {
         console.error(error);
@@ -995,6 +1033,45 @@ exports.rejectProviderService = async (req, res) => {
                 provider.customServices[svcIdx].status = 'rejected';
                 provider.customServices[svcIdx].isApproved = false;
                 await provider.save();
+            }
+        }
+
+        // Notify provider in-app and via email about service rejection
+        if (provider?.userId) {
+            try {
+                await sendNotification({
+                    recipient: provider.userId,
+                    recipientRole: 'provider',
+                    title: 'Service Submission Not Approved',
+                    message: `Your service "${submission.name}" was not approved. Note: ${submission.adminNote}`,
+                    type: 'system',
+                    io: req.io
+                });
+            } catch (notifErr) {
+                console.warn('Reject service notification error:', notifErr?.message || notifErr);
+            }
+        }
+        const rejectedTargetEmail = provider?.email || submission.providerEmail;
+        if (rejectedTargetEmail) {
+            try {
+                const { html, text } = generateNotificationTemplate(
+                    'Service Submission Update',
+                    [
+                        `Hi ${provider?.name || submission.providerName || 'Provider'},`,
+                        `Your submitted service "${submission.name}" was not approved at this time.`,
+                        `Admin note: ${submission.adminNote || 'Not approved'}`,
+                        'You can update the details and resubmit from your Provider Dashboard.'
+                    ],
+                    '#e11d48'
+                );
+                await sendEmail(
+                    rejectedTargetEmail,
+                    `QuickServices: Service Update - ${submission.name}`,
+                    html,
+                    text
+                );
+            } catch (mailErr) {
+                console.warn('Reject service email error:', mailErr?.message || mailErr);
             }
         }
 
