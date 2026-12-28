@@ -5,7 +5,6 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { 
   BriefcaseBusiness, 
-  CircleUserRound, 
   House, 
   Info, 
   Menu, 
@@ -23,6 +22,7 @@ import { useAuthStore } from '@/store/authStore';
 import ThemeToggle from '@/components/ThemeToggle';
 import { useTheme } from '@/components/ThemeProvider';
 import NotificationBell from '@/components/NotificationBell';
+import UserAvatar from '@/components/UserAvatar';
 
 const mainNavLinks = [
   { name: 'Home', href: '/', icon: House },
@@ -56,7 +56,8 @@ export default function Navbar() {
   };
 
   const isPro = user?.role === 'provider';
-  const isAdmin = Boolean(user?.isAdmin);
+  const isAdmin = Boolean(user?.isAdmin || user?.role === 'admin');
+  const profileHref = isAdmin ? '/admin/settings' : '/dashboard/settings';
 
   return (
     <header
@@ -152,14 +153,21 @@ export default function Navbar() {
               <NotificationBell />
 
               {/* User Identity Pill */}
-              <div
-                className={`flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold whitespace-nowrap ${
+              <Link
+                href={profileHref}
+                title="Edit profile & photo"
+                className={`flex items-center gap-2 rounded-full border pl-1.5 pr-3 py-1 text-xs font-bold whitespace-nowrap transition hover:opacity-85 ${
                   isDark
                     ? 'border-white/10 bg-white/6 text-slate-200'
                     : 'border-slate-200 bg-slate-50 text-slate-800'
                 }`}
               >
-                <CircleUserRound className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                <UserAvatar
+                  src={user?.profilePic}
+                  name={user?.username || 'Account'}
+                  size={24}
+                  className="h-6 w-6 rounded-full"
+                />
                 <span className="max-w-[120px] truncate">{user?.username || 'Account'}</span>
                 {isAdmin ? (
                   <span className="rounded-full bg-red-100 text-red-700 px-2 py-0.5 text-[10px] font-black tracking-wide">
@@ -170,7 +178,7 @@ export default function Navbar() {
                     PRO
                   </span>
                 ) : null}
-              </div>
+              </Link>
 
               {/* Role-specific Action Button */}
               {isAdmin ? (
@@ -267,7 +275,7 @@ export default function Navbar() {
               );
             })}
 
-            {isAuthenticated && (
+            {isAuthenticated && !isAdmin && !isPro && (
               <Link
                 href="/dashboard/history"
                 onClick={() => setMobileMenuOpen(false)}

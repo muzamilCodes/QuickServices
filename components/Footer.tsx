@@ -18,7 +18,7 @@ const quickLinks = [
 export default function Footer() {
   return (
     <footer className="border-t border-white/8" style={{ background: '#080c12' }}>
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 pt-8 pb-24 sm:px-6 sm:pb-20 lg:px-8">
 
         {/* Top row: Brand + Links */}
         <div className="flex flex-col md:flex-row md:items-start gap-8">

@@ -144,7 +144,7 @@ export default function ServicesCatalog({
               reviewsCount: Number(s.reviewsCount) || undefined,
               eta: staticMatch?.eta || 'Fast doorstep dispatch',
               color: staticMatch?.color || 'from-blue-500 to-indigo-700',
-              category: s.category || staticMatch?.category || 'General Maintenance',
+              category: (s.category && s.category !== 'General Maintenance') ? s.category : (staticMatch?.category || s.category || 'General Maintenance'),
               popular: s.isProviderSubmitted ? false : (staticMatch?.popular ?? true),
               image: resolveServiceImage(s.image, API_URL) || staticMatch?.image || FALLBACK_IMAGE,
               isProviderSubmitted: Boolean(s.isProviderSubmitted),
@@ -188,7 +188,6 @@ export default function ServicesCatalog({
   const [selectedRating, setSelectedRating] = useState('All Ratings');
   const [selectedLocation, setSelectedLocation] = useState('All Locations');
   const [sortBy, setSortBy] = useState('Recommended');
-  const [acceptingNewCustomers, setAcceptingNewCustomers] = useState(true);
   const [popularOnly, setPopularOnly] = useState(false);
   const [expressDispatchOnly, setExpressDispatchOnly] = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
@@ -400,33 +399,15 @@ export default function ServicesCatalog({
                   )}
                 </div>
 
-                {/* Quick Toggles: Accepting new customers & Express Dispatch */}
+                {/* Quick Toggle: Express Dispatch */}
                 <div className="mt-5 space-y-2.5">
-                  <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3 border border-slate-100">
-                    <div className="flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200">Accepting customers</span>
-                    </div>
-                    <button
-                      onClick={() => setAcceptingNewCustomers(!acceptingNewCustomers)}
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                        acceptingNewCustomers ? 'bg-[#0f62c9]' : 'bg-slate-300'
-                      }`}
-                    >
-                      <span
-                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                          acceptingNewCustomers ? 'translate-x-6' : 'translate-x-1'
-                        }`}
-                      />
-                    </button>
-                  </div>
-
                   <div className="flex items-center justify-between rounded-2xl bg-slate-50 p-3 border border-slate-100">
                     <div className="flex items-center gap-2">
                       <Zap className="h-3.5 w-3.5 text-amber-500" />
                       <span className="text-xs font-bold text-slate-800 dark:text-slate-200">30-min Express Only</span>
                     </div>
                     <button
+                      type="button"
                       onClick={() => setExpressDispatchOnly(!expressDispatchOnly)}
                       className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
                         expressDispatchOnly ? 'bg-amber-500' : 'bg-slate-300'
@@ -552,7 +533,7 @@ export default function ServicesCatalog({
                   <select
                     value={selectedLocation}
                     onChange={(e) => setSelectedLocation(e.target.value)}
-                    className="w-full rounded-xl border border-white/10 pl-10 pr-8 py-2.5 text-xs font-semibold shadow-sm outline-none" style={{ background: '#1c2333', color: '#cdd9e5' }}
+                    className="w-full appearance-none rounded-xl border border-slate-200 dark:border-white/10 pl-10 pr-8 py-2.5 text-xs font-semibold shadow-sm outline-none bg-slate-50 dark:bg-[#1c2333] text-slate-900 dark:text-[#e6edf3] cursor-pointer"
                   >
                     {locations.map((loc) => (
                       <option key={loc} value={loc}>
@@ -590,19 +571,19 @@ export default function ServicesCatalog({
           {/* =========================================================================
               RIGHT MAIN AREA: SERVICE CARDS SIDE-BY-SIDE WITH FILTER
           ========================================================================= */}
-          <main className="lg:col-span-9 space-y-6">
+          <div className="lg:col-span-9 space-y-6">
             
             {/* Top Search & Sort Row */}
             <div className="flex flex-col sm:flex-row items-center gap-4 justify-between p-4 rounded-3xl border border-slate-200 dark:border-white/8 shadow-sm bg-white dark:bg-[#161b22]">
               
               {/* Search Bar */}
-              <div className="relative w-full sm:w-96">
+              <div className="relative w-full sm:flex-1 sm:max-w-md">
                 <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search home repair, cleaning, plumbers, electricians..."
+                  placeholder="Search plumber, AC, cleaning..."
                   className="w-full rounded-2xl border border-slate-200 dark:border-white/10 pl-10 pr-8 py-2.5 text-xs font-medium bg-slate-50 dark:bg-[#1c2333] text-slate-900 dark:text-[#e6edf3] placeholder-slate-400 dark:placeholder-slate-500 outline-none transition"
                 />
                 {search && (
@@ -671,7 +652,7 @@ export default function ServicesCatalog({
                   Verified doorstep technicians and specialists across Jammu & Kashmir with upfront pricing.
                 </p>
               </div>
-              <span className="inline-flex items-center rounded-full bg-slate-100 dark:bg-white/8 px-3 py-1 text-xs font-bold text-slate-700 dark:text-slate-300 shrink-0">
+              <span className="hidden lg:inline-flex items-center rounded-full bg-slate-100 dark:bg-white/8 px-3 py-1 text-xs font-bold text-slate-700 dark:text-slate-300 shrink-0">
                 {filteredServices.length} services available
               </span>
             </div>
@@ -733,13 +714,16 @@ export default function ServicesCatalog({
                     <div className="p-5 flex flex-col flex-1 justify-between space-y-4">
                       <div>
                         <h3 className="font-extrabold text-base text-slate-900 dark:text-white group-hover:text-[#4f9cff] transition leading-snug">
-                          {service.id && servicesById[service.id] ? (
-                            <Link href={`/services/${service.id}`} className="hover:underline">
-                              {service.name}
-                            </Link>
-                          ) : (
-                            service.name
-                          )}
+                          <Link
+                            href={
+                              service.id && servicesById[service.id]
+                                ? `/services/${service.id}`
+                                : `/booking?service=${encodeURIComponent(service.id || service._id || '')}`
+                            }
+                            className="hover:underline"
+                          >
+                            {service.name}
+                          </Link>
                         </h3>
 
                         {service.submittedBy && (
@@ -772,17 +756,20 @@ export default function ServicesCatalog({
                       </div>
 
                       {/* Price & Book Button */}
-                      <div className="pt-3 border-t border-slate-100 dark:border-white/8 flex items-center justify-between">
-                        <div>
-                          <span className="text-xl font-black text-slate-900 dark:text-white font-mono">
+                      <div className="pt-3 border-t border-slate-100 dark:border-white/8 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="block text-lg font-black leading-tight text-slate-900 dark:text-white font-mono">
                             {service.price}
                           </span>
-                          <span className="text-[11px] text-slate-500 dark:text-slate-400 ml-0.5">/{service.priceUnit}</span>
+                          <span className="block text-[10px] leading-tight text-slate-500 dark:text-slate-400 truncate">
+                            per {service.priceUnit}
+                          </span>
                         </div>
 
                         <button
+                          type="button"
                           onClick={() => router.push(`/booking?service=${service.id}`)}
-                          className="rounded-xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-600/20 transition hover:opacity-95 active:scale-95"
+                          className="shrink-0 whitespace-nowrap rounded-xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-3.5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-600/20 transition hover:opacity-95 active:scale-95"
                         >
                           Book Now
                         </button>
@@ -806,7 +793,7 @@ export default function ServicesCatalog({
               </div>
             )}
 
-          </main>
+          </div>
 
         </div>
       </div>

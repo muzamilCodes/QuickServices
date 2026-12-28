@@ -40,7 +40,7 @@ export default function CookieConsent() {
     <div
       role="region"
       aria-label="Cookie Consent Banner"
-      className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-md z-50 animate-in fade-in slide-in-from-bottom-5 duration-300"
+      className="fixed bottom-24 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-auto sm:max-w-md z-40 animate-in fade-in slide-in-from-bottom-5 duration-300"
     >
       <div className="rounded-3xl border border-slate-200/90 bg-white/95 p-5 shadow-2xl shadow-slate-900/15 backdrop-blur-md">
         <div className="flex items-start gap-3.5">

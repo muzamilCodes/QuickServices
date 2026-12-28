@@ -19,8 +19,7 @@ import {
   LocateFixed,
   Zap,
   Check,
-  Award,
-  Navigation
+  Award
 } from 'lucide-react';
 import ServicesCatalog from '@/components/ServicesCatalog';
 import { allServices, servicesById } from '@/lib/services';
@@ -52,11 +51,11 @@ const faqs = [
   },
   {
     q: 'How does the OTP verification work for home service bookings?',
-    a: 'A secure 4-digit OTP is delivered instantly to your registered email inbox to confirm identity and prevent unauthorized orders. The specialist verifies this code at your door before starting the task.',
+    a: 'A secure 6-digit OTP is delivered instantly to your registered email inbox to confirm identity and prevent unauthorized orders. The specialist verifies this code at your door before starting the task.',
   },
   {
     q: 'Are the repair prices fixed or will there be hidden charges?',
-    a: `Every service shows its upfront rate before you book — rates start from ₹${MIN_SERVICE_PRICE}/hr and are confirmed in the app. If spare parts are needed, the specialist gives you a clear quote before any replacement.`,
+    a: `Every service shows its upfront rate before you book — rates start from ₹${MIN_SERVICE_PRICE} and are confirmed in the app. If spare parts are needed, the specialist gives you a clear quote before any replacement.`,
   },
   {
     q: 'Can I call the assigned technician directly before they arrive?',
@@ -141,14 +140,16 @@ export default function HomePage() {
                   <ChevronDown className="h-4 w-4 text-slate-400" />
                 </button>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium text-center lg:text-left flex items-center justify-center lg:justify-start gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
+              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium text-center lg:text-left flex items-center justify-center lg:justify-start gap-x-3 gap-y-1.5 flex-wrap">
+                <span className="inline-flex items-center gap-1 whitespace-nowrap text-emerald-600 dark:text-emerald-400 font-semibold">
                   <CheckCircle2 className="h-3.5 w-3.5" /> No advance payment
                 </span>
-                <span>•</span>
-                <span>Verified specialists</span>
-                <span>•</span>
-                <span>30-min dispatch</span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-blue-500" /> Verified specialists
+                </span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-orange-500" /> Target 30-min dispatch
+                </span>
               </p>
             </div>
 
@@ -217,19 +218,23 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Location Feature Pill */}
-              <div className="rounded-2xl border border-slate-200/80 dark:border-white/8 bg-slate-50 dark:bg-white/4 p-3.5 flex items-center justify-between">
+              {/* Location Feature Button */}
+              <button
+                type="button"
+                onClick={() => router.push(`/booking?service=${selectedQuickService}`)}
+                className="w-full rounded-2xl border border-slate-200/80 dark:border-white/8 bg-slate-50 dark:bg-white/4 p-3.5 flex items-center justify-between text-left transition hover:border-blue-400 hover:bg-blue-50/50 dark:hover:bg-white/8"
+              >
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600/10 text-blue-600 dark:text-blue-400">
                     <LocateFixed className="h-4 w-4" />
                   </div>
                   <div>
                     <p className="text-xs font-bold text-slate-900 dark:text-white">1-Click GPS Detect</p>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400">Doorstep coordinate mapping</p>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">Detect doorstep address at booking</p>
                   </div>
                 </div>
-                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">⚡ Auto-fill</span>
-              </div>
+                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0">Try →</span>
+              </button>
 
               {/* Direct Booking CTA */}
               <button
@@ -401,7 +406,7 @@ export default function HomePage() {
                 </div>
 
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Verify with the secure 4-digit code sent to your inbox. Get your assigned technician&apos;s direct phone number and watch them arrive in real time.
+                  Verify with the secure 6-digit code sent to your inbox. Get your assigned technician&apos;s direct phone number and watch them arrive in real time.
                 </p>
               </div>
 
