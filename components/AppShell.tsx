@@ -7,6 +7,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import CookieConsent from '@/components/CookieConsent';
 import FloatingContact from '@/components/FloatingContact';
+import MobileBottomNav from '@/components/MobileBottomNav';
 import { PwaProvider } from '@/components/PwaProvider';
 import { useAuthStore } from '@/store/authStore';
 
@@ -75,6 +76,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <main className={hideChrome ? '' : 'pt-20'}>{children}</main>
       {!hideChrome && <Footer />}
       {showFloatingContact && <FloatingContact />}
+      <MobileBottomNav />
       <CookieConsent />
       <Toaster position="top-right" />
     </PwaProvider>

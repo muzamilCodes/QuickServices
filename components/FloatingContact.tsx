@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { MessageCircle, Phone, X } from 'lucide-react';
+import { usePwa } from '@/components/PwaProvider';
 
 const PHONE_TEL = '+919682645127';
 const WHATSAPP_HREF =
@@ -10,9 +11,14 @@ const WHATSAPP_HREF =
 
 export default function FloatingContact() {
   const [open, setOpen] = useState(false);
+  const { installBannerVisible } = usePwa();
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
+    <div
+      className={`fixed right-3 md:right-5 z-40 flex flex-col items-end gap-3 transition-all duration-200 ${
+        installBannerVisible ? 'bottom-[138px] md:bottom-5' : 'bottom-[74px] md:bottom-5'
+      }`}
+    >
       {open && (
         <div className="flex flex-col items-end gap-2">
           <a

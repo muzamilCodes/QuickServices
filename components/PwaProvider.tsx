@@ -58,6 +58,7 @@ interface PwaContextValue {
   isInAppBrowser: boolean;
   canInstallNative: boolean;
   canInstall: boolean;
+  installBannerVisible: boolean;
   installModalOpen: boolean;
   setInstallModalOpen: (open: boolean) => void;
   openInstallModal: () => void;
@@ -74,6 +75,7 @@ const PwaContext = createContext<PwaContextValue>({
   isInAppBrowser: false,
   canInstallNative: false,
   canInstall: false,
+  installBannerVisible: false,
   installModalOpen: false,
   setInstallModalOpen: () => {},
   openInstallModal: () => {},
@@ -296,19 +298,10 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const hasCookieConsent = (() => {
-      try {
-        return Boolean(localStorage.getItem('quickservices_cookie_consent'));
-      } catch {
-        return true;
-      }
-    })();
-
-    // Show smoothly after 10s (or 25s if cookie banner may still be visible on first visit)
-    const delayMs = hasCookieConsent ? 10000 : 25000;
+    // Show the slim Install App bar quickly like Sportify Kashmir (unless snoozed/installed)
     const timer = window.setTimeout(() => {
       setShowFloatingBanner(true);
-    }, delayMs);
+    }, 1500);
 
     return () => window.clearTimeout(timer);
   }, [mounted, isStandalone, pathname]);
@@ -470,6 +463,12 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
 
   const canInstallNative = Boolean(deferredPrompt);
   const canInstall = mounted && !isStandalone;
+  const installBannerVisible =
+    showFloatingBanner &&
+    canInstall &&
+    !installModalOpen &&
+    !updateAvailable &&
+    !isBannerHiddenRoute(pathname);
 
   const value = useMemo<PwaContextValue>(
     () => ({
@@ -481,6 +480,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       isInAppBrowser,
       canInstallNative,
       canInstall,
+      installBannerVisible,
       installModalOpen,
       setInstallModalOpen,
       openInstallModal,
@@ -496,6 +496,7 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       isInAppBrowser,
       canInstallNative,
       canInstall,
+      installBannerVisible,
       installModalOpen,
       openInstallModal,
       triggerInstall,
@@ -554,56 +555,54 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Floating Install App Banner (Sportify-inspired, hidden on auth/booking/dashboard/admin/standalone) */}
-      {showFloatingBanner &&
-        canInstall &&
-        !installModalOpen &&
-        !updateAvailable &&
-        !isBannerHiddenRoute(pathname) && (
-          <div
-            role="region"
-            aria-label="Install QuickServices App"
-            className="fixed bottom-20 left-3 right-3 sm:bottom-5 sm:left-5 sm:right-auto sm:w-[360px] z-40"
-          >
-            <div className="relative overflow-hidden rounded-2xl border border-blue-200 dark:border-white/15 bg-white/95 dark:bg-[#161b22]/95 backdrop-blur-md p-3 shadow-2xl shadow-slate-900/15">
-              <div className="absolute top-0 left-0 right-0 h-1 bg-[linear-gradient(90deg,#0f62c9,#ff8a3d)]" />
-              <div className="flex items-center gap-3 pt-0.5">
-                <Image
-                  src="/icon-192x192.png"
-                  alt="QuickServices App Icon"
-                  width={44}
-                  height={44}
-                  className="h-11 w-11 shrink-0 rounded-xl shadow-sm"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
-                    Install QuickServices
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    1-tap launch, fast dispatch &amp; offline screen
-                  </p>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => void triggerInstall()}
-                    className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-3 text-xs font-extrabold text-white shadow-sm hover:opacity-95 active:scale-95 transition"
-                  >
-                    <Download className="h-3.5 w-3.5 shrink-0" />
-                    <span>Install</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={dismissFloatingBanner}
-                    className="min-h-[38px] rounded-xl border border-slate-200 dark:border-white/12 px-2.5 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 transition"
-                  >
-                    Later
-                  </button>
-                </div>
+      {/* Floating Install App Bar (matches Sportify Kashmir mobile bar directly above bottom nav) */}
+      {installBannerVisible && (
+        <div
+          role="region"
+          aria-label="Install QuickServices App"
+          className="fixed bottom-[66px] left-2 right-2 md:bottom-5 md:left-5 md:right-auto md:w-[360px] z-40"
+        >
+          <div className="relative overflow-hidden rounded-2xl border border-slate-200/90 dark:border-white/15 bg-white/98 dark:bg-[#161b22]/98 backdrop-blur-md px-3 py-2.5 shadow-[0_6px_28px_rgba(15,23,42,0.14)]">
+            <div className="hidden md:block absolute top-0 left-0 right-0 h-1 bg-[linear-gradient(90deg,#0f62c9,#ff8a3d)]" />
+            <div className="flex items-center gap-2.5 md:gap-3 md:pt-0.5">
+              <Image
+                src="/icon-192x192.png"
+                alt="QuickServices App Icon"
+                width={40}
+                height={40}
+                onClick={() => void triggerInstall()}
+                className="h-10 w-10 md:h-11 md:w-11 shrink-0 rounded-xl shadow-sm cursor-pointer"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs md:text-sm font-black text-slate-900 dark:text-white leading-tight truncate">
+                  Install QuickServices App
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  Quick access &amp; booking updates
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => void triggerInstall()}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-3.5 text-xs font-extrabold text-white shadow-md shadow-blue-500/20 hover:opacity-95 active:scale-95 transition"
+                >
+                  <Download className="h-3.5 w-3.5 shrink-0" />
+                  <span>Install</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={dismissFloatingBanner}
+                  aria-label="Dismiss install banner"
+                  className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-700 dark:hover:text-white transition"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
       {/* Multi-Platform App Installation Center Modal (inspired by Sportify Kashmir) */}
       {installModalOpen && !isStandalone && (

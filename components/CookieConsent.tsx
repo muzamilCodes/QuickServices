@@ -3,9 +3,11 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Cookie, ShieldCheck, X } from 'lucide-react';
+import { usePwa } from '@/components/PwaProvider';
 
 export default function CookieConsent() {
   const [showBanner, setShowBanner] = useState(false);
+  const { installBannerVisible } = usePwa();
 
   useEffect(() => {
     try {
@@ -40,7 +42,11 @@ export default function CookieConsent() {
     <div
       role="region"
       aria-label="Cookie Consent Banner"
-      className="fixed bottom-24 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-auto sm:max-w-md z-40 animate-in fade-in slide-in-from-bottom-5 duration-300"
+      className={`fixed left-3 right-3 md:left-5 md:right-auto md:max-w-md z-40 animate-in fade-in slide-in-from-bottom-5 duration-300 ${
+        installBannerVisible
+          ? 'bottom-[138px] md:bottom-24'
+          : 'bottom-[76px] md:bottom-6'
+      }`}
     >
       <div className="rounded-3xl border border-slate-200/90 bg-white/95 p-5 shadow-2xl shadow-slate-900/15 backdrop-blur-md">
         <div className="flex items-start gap-3.5">
