@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'quickservices-shell-v3';
+const CACHE_VERSION = 'quickservices-shell-v4';
 
 const IS_LOCAL_HOST =
   self.location.hostname === 'localhost' ||
@@ -13,6 +13,8 @@ const PRECACHE_URLS = [
   '/icon-512x512.png',
   '/icon-maskable-512x512.png',
   '/apple-touch-icon.png',
+  '/favicon.png',
+  '/favicon-32x32.png',
   '/favicon.ico',
 ];
 
@@ -50,7 +52,7 @@ self.addEventListener('install', (event) => {
       await Promise.allSettled(
         PRECACHE_URLS.map(async (assetUrl) => {
           const response = await fetch(assetUrl, { cache: 'reload' });
-          if (response.ok) {
+          if (response.ok && !response.redirected && response.type === 'basic') {
             await cache.put(assetUrl, response);
           }
         })
