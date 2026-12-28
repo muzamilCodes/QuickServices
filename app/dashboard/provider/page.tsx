@@ -211,14 +211,20 @@ export default function ProviderDashboardPage() {
   const [savingProfile, setSavingProfile] = useState(false);
 
   const handleProfileImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) {
-      toast.error('Image size must be less than 10MB');
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+      toast.error('Please upload a JPG, PNG, WebP, or GIF image');
+      input.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image size must be less than 5MB');
+      input.value = '';
       return;
     }
 
-    // Try server multipart upload first
     try {
       const token = localStorage.getItem('token');
       const formData = new FormData();
@@ -232,19 +238,15 @@ export default function ProviderDashboardPage() {
       if (data.success && data.url) {
         const fullUrl = data.url.startsWith('http') ? data.url : `${API_URL}${data.url}`;
         setEditForm((prev) => ({ ...prev, profilePicture: fullUrl }));
-        toast.success('Profile photo uploaded!');
-        return;
+        toast.success('Profile photo uploaded! Click "Save Profile" to apply.');
+      } else {
+        toast.error(data.message || 'Failed to upload profile photo');
       }
     } catch {
-      // fallback to FileReader
+      toast.error('Network error uploading profile photo');
+    } finally {
+      input.value = '';
     }
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setEditForm((prev) => ({ ...prev, profilePicture: reader.result as string }));
-      toast.success('Profile photo loaded from device!');
-    };
-    reader.readAsDataURL(file);
   };
 
   const handleServiceImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -810,6 +812,10 @@ export default function ProviderDashboardPage() {
 
       const data = await res.json();
       if (data.success) {
+        if (data.user) {
+          localStorage.setItem('user', JSON.stringify(data.user));
+          useAuthStore.getState().checkAuth();
+        }
         toast.success('Profile updated successfully!');
         void fetchProviderData();
       } else {
@@ -2032,26 +2038,44 @@ export default function ProviderDashboardPage() {
                     />
                   </div>
                   <div className="flex-1 w-full space-y-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 transition shadow-sm">
                         <Upload className="h-3.5 w-3.5" />
-                        <span>Choose Photo from Device</span>
+                        <span>{editForm.profilePicture ? 'Change Photo' : 'Upload Photo'}</span>
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/webp,image/gif"
                           className="hidden"
                           onChange={handleProfileImageUpload}
                         />
                       </label>
-                      <span className="text-xs text-slate-400 font-semibold">or paste URL:</span>
+                      {editForm.profilePicture && (
+                        <button
+                          type="button"
+                          onClick={() => setEditForm({ ...editForm, profilePicture: '' })}
+                          className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100 transition"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          <span>Remove</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => router.push('/dashboard/settings')}
+                        className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100 transition"
+                      >
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        <span>Email &amp; Password</span>
+                      </button>
                     </div>
                     <input
                       type="text"
-                      placeholder="https://..."
+                      placeholder="Or paste image URL (https://...)"
                       value={editForm.profilePicture}
                       onChange={(e) => setEditForm({ ...editForm, profilePicture: e.target.value })}
                       className="w-full rounded-2xl border border-slate-300 px-4 py-2 text-xs focus:border-blue-600 focus:outline-none"
                     />
+                    <p className="text-[11px] text-slate-400">JPG, PNG, WebP, or GIF up to 5 MB. Click &quot;Save Changes&quot; below to update everywhere.</p>
                   </div>
                 </div>
               </div>

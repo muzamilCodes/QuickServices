@@ -7,6 +7,7 @@ import Image from 'next/image';
 import {
   CalendarDays,
   CheckCircle2,
+  Camera,
   ChevronRight,
   IndianRupee,
   MapPin,
@@ -172,17 +173,21 @@ export default function DashboardHomePage() {
 
         <div className="relative z-10 px-6 py-8 sm:px-10 sm:py-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-center gap-5">
-            {/* Avatar with blue verified checkmark */}
-            <div className="relative shrink-0">
+            {/* Avatar with quick Edit Photo / Profile link */}
+            <Link
+              href="/dashboard/settings"
+              title="Edit profile & photo"
+              className="group relative shrink-0"
+            >
               <UserAvatar
                 src={user?.profilePic}
                 name={userName}
-                className="h-20 w-20 sm:h-24 sm:w-24 rounded-full border-4 border-white shadow-xl ring-2 ring-blue-500/30"
+                className="h-20 w-20 sm:h-24 sm:w-24 rounded-full border-4 border-white shadow-xl ring-2 ring-blue-500/30 transition group-hover:brightness-95"
               />
-              <div className="absolute bottom-1 right-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#1a56db] text-white ring-2 ring-white shadow-md">
-                <CheckCircle2 className="h-4 w-4" />
+              <div className="absolute bottom-1 right-1 flex h-7 w-7 items-center justify-center rounded-full bg-[#1a56db] text-white ring-2 ring-white shadow-md transition group-hover:scale-110">
+                <Camera className="h-3.5 w-3.5" />
               </div>
-            </div>
+            </Link>
 
             {/* Welcome Text */}
             <div className="text-white">
@@ -206,10 +211,17 @@ export default function DashboardHomePage() {
             </button>
             <button
               onClick={() => router.push('/dashboard/history')}
-              className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 backdrop-blur-md px-6 py-3 text-sm font-bold text-white transition hover:bg-white/20 active:scale-95"
+              className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 backdrop-blur-md px-5 py-3 text-sm font-bold text-white transition hover:bg-white/20 active:scale-95"
             >
               View My Bookings
             </button>
+            <Link
+              href="/dashboard/settings"
+              className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 backdrop-blur-md px-5 py-3 text-sm font-bold text-white transition hover:bg-white/20 active:scale-95"
+            >
+              <Camera className="h-4 w-4" />
+              Edit Profile
+            </Link>
           </div>
         </div>
       </div>

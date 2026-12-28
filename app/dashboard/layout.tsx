@@ -96,7 +96,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     return pathname.startsWith(item.href);
   };
 
-  const userName = user?.username || 'War Muzamil';
+  const userName = user?.username || 'User';
 
   const isProvider = user?.role === 'provider';
   const isAdmin = Boolean(user?.isAdmin || user?.role === 'admin');

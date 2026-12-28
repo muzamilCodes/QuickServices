@@ -34,7 +34,7 @@ export default function SettingsPage() {
   const hydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   // Profile Edit State
-  const [username, setUsername] = useState(user?.username || 'War Muzamil');
+  const [username, setUsername] = useState(user?.username || '');
   const [mobile, setMobile] = useState(user?.mobile || '');
   const [email, setEmail] = useState(user?.email || '');
   const [profileSaving, setProfileSaving] = useState(false);
@@ -45,6 +45,7 @@ export default function SettingsPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarPreview, setAvatarPreview] = useState<string>('');
+  const [removeSavedAvatar, setRemoveSavedAvatar] = useState(false);
 
   // Email-change 2-step verification state
   const [pendingEmailChange, setPendingEmailChange] = useState<string | null>(null);
@@ -97,7 +98,7 @@ export default function SettingsPage() {
     if (!isAuthenticated) return;
     const timer = setTimeout(() => {
       if (user) {
-        setUsername(user.username || 'War Muzamil');
+        setUsername(user.username || '');
         setMobile(user.mobile || '');
         setEmail(user.email || '');
       }
@@ -127,6 +128,7 @@ export default function SettingsPage() {
       return;
     }
     setProfileMessage('');
+    setRemoveSavedAvatar(false);
     setAvatarFile(file);
     setAvatarPreview(URL.createObjectURL(file));
   };
@@ -134,6 +136,13 @@ export default function SettingsPage() {
   // Handle Profile Update
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    const trimmedMobile = mobile.replace(/\D/g, '');
+    if (trimmedMobile && trimmedMobile.length !== 10) {
+      setProfileMessageType('error');
+      setProfileMessage('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
     setProfileSaving(true);
     setProfileMessage('');
 
@@ -141,9 +150,13 @@ export default function SettingsPage() {
     try {
       const formData = new FormData();
       formData.append('username', username);
-      formData.append('mobile', mobile);
+      if (trimmedMobile) formData.append('mobile', trimmedMobile);
       formData.append('email', email);
-      if (avatarFile) formData.append('profilePic', avatarFile);
+      if (avatarFile) {
+        formData.append('profilePic', avatarFile);
+      } else if (removeSavedAvatar) {
+        formData.append('removeProfilePic', 'true');
+      }
 
       const res = await fetch(`${API}/user/update-profile`, {
         method: 'PUT',
@@ -155,6 +168,7 @@ export default function SettingsPage() {
         // Reset the picker so the saved image becomes the source of truth
         setAvatarFile(null);
         setAvatarPreview('');
+        setRemoveSavedAvatar(false);
         if (fileInputRef.current) fileInputRef.current.value = '';
 
         if (data.emailChangePending && data.pendingEmail) {
@@ -368,7 +382,7 @@ export default function SettingsPage() {
       <div className="rounded-3xl bg-white p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
         <div className="flex items-center gap-4">
           <div className="relative h-20 w-20 rounded-full overflow-hidden border-2 border-slate-200 shadow-md">
-            <UserAvatar src={avatarPreview || user?.profilePic} name={username} className="h-20 w-20" />
+            <UserAvatar src={removeSavedAvatar ? '' : (avatarPreview || user?.profilePic)} name={username} className="h-20 w-20" />
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -386,36 +400,42 @@ export default function SettingsPage() {
             />
           </div>
           <div>
-            <h2 className="text-lg font-black text-slate-950">{username}</h2>
+            <h2 className="text-lg font-black text-slate-950">{username || 'Your Profile'}</h2>
             <p className="text-xs text-slate-500">{email}</p>
             <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-blue-50 px-3 py-0.5 text-[11px] font-bold text-blue-700">
               <ShieldCheck className="h-3.5 w-3.5" /> {accountLabel}
             </span>
-            <div className="mt-2 flex items-center gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 className="rounded-lg border border-slate-300 px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-50 transition"
               >
-                {avatarFile ? 'Change Photo' : 'Upload Photo'}
+                {avatarFile || (user?.profilePic && !removeSavedAvatar) ? 'Change Photo' : 'Upload Photo'}
               </button>
-              {avatarFile && (
+              {(avatarFile || (user?.profilePic && !removeSavedAvatar)) && (
                 <button
                   type="button"
                   onClick={() => {
-                    setAvatarFile(null);
-                    setAvatarPreview('');
-                    if (fileInputRef.current) fileInputRef.current.value = '';
+                    if (avatarFile) {
+                      setAvatarFile(null);
+                      setAvatarPreview('');
+                      if (fileInputRef.current) fileInputRef.current.value = '';
+                    } else {
+                      setRemoveSavedAvatar(true);
+                    }
                   }}
                   className="rounded-lg px-2 py-1.5 text-[11px] font-bold text-rose-600 hover:bg-rose-50 transition"
                 >
-                  Remove
+                  Remove Photo
                 </button>
               )}
             </div>
-            {avatarFile && (
+            {(avatarFile || removeSavedAvatar) && (
               <p className="mt-1 text-[11px] text-amber-700">
-                New photo selected — press “Save Profile Changes” to upload it.
+                {removeSavedAvatar
+                  ? 'Photo marked for removal — press “Save Profile Changes” to apply.'
+                  : 'New photo selected — press “Save Profile Changes” to upload it.'}
               </p>
             )}
           </div>
@@ -458,7 +478,6 @@ export default function SettingsPage() {
                 onChange={(e) => setMobile(e.target.value)}
                 placeholder="10 digit mobile"
                 className="w-full rounded-xl border border-slate-300 p-3 text-xs text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
-                required
               />
             </div>
           </div>
@@ -544,7 +563,18 @@ export default function SettingsPage() {
         <h2 className="text-lg font-black text-slate-950 flex items-center gap-2">
           <KeyRound className="h-5 w-5 text-indigo-600" /> Change Password
         </h2>
-        <p className="text-xs text-slate-500">Ensure your QuickServices account uses a strong, secure password.</p>
+        <p className="text-xs text-slate-500">
+          {user?.authProvider === 'google'
+            ? 'You signed in with Google. Your password is managed securely by Google.'
+            : 'Ensure your QuickServices account uses a strong, secure password.'}
+        </p>
+
+        {user?.authProvider === 'google' ? (
+          <div className="rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs font-medium text-blue-800">
+            This account uses Google Sign-In. You don&apos;t need a separate QuickServices password to log in.
+          </div>
+        ) : (
+        <>
 
         {passwordMessage && (
           <div
@@ -605,6 +635,8 @@ export default function SettingsPage() {
             {passwordSaving ? 'Updating...' : 'Update Password'}
           </button>
         </form>
+        </>
+        )}
       </div>
 
       {/* ── SECTION 3: DANGER ZONE (ACCOUNT DELETION) ─────────────────────────── */}

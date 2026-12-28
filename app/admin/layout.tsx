@@ -40,11 +40,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const { user, isAuthenticated, isLoading, logout } = useAuthStore();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const isAdmin = Boolean(user?.isAdmin || user?.role === 'admin');
+
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
       router.push('/login');
+      return;
     }
-  }, [isAuthenticated, isLoading, router]);
+    if (!isLoading && isAuthenticated && !isAdmin && pathname !== '/admin') {
+      router.replace(user?.role === 'provider' ? '/dashboard/provider' : '/dashboard');
+    }
+  }, [isAuthenticated, isLoading, isAdmin, user?.role, pathname, router]);
 
   const isActive = (item: (typeof NAV_ITEMS)[0]) => {
     if (item.exact) return pathname === item.href;

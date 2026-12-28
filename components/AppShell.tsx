@@ -20,6 +20,7 @@ const authRoutes = new Set([
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const checkAuth = useAuthStore((state) => state.checkAuth);
+  const refreshUser = useAuthStore((state) => state.refreshUser);
   // /dashboard has its own header + sidebar, so hide the public chrome there
   const hideChrome = pathname
     ? authRoutes.has(pathname) || pathname.startsWith('/dashboard')
@@ -29,7 +30,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     checkAuth();
-  }, [checkAuth]);
+    void refreshUser();
+  }, [checkAuth, refreshUser]);
 
   // Global 401 guard: a stale/invalid session token must log the user out cleanly
   // instead of leaving every dashboard action failing with "401 Unauthorized".

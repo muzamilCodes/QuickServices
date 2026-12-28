@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { BadgeCheck, BriefcaseBusiness, CalendarDays, CircleAlert, ClipboardList, RefreshCw, ShieldCheck, UsersRound } from 'lucide-react';
+import Link from 'next/link';
+import { BadgeCheck, BriefcaseBusiness, CalendarDays, Camera, CircleAlert, ClipboardList, Headphones, RefreshCw, ShieldCheck, Tag, UsersRound, Wrench } from 'lucide-react';
 import { servicesById } from '@/lib/services';
 import { useAuthStore } from '@/store/authStore';
 import { getApiBaseUrl } from '@/lib/apiBase';
+import UserAvatar from '@/components/UserAvatar';
 
 interface AdminStats {
   totalUsers: number;
@@ -91,7 +93,7 @@ const bookingStatuses = ['pending', 'accepted', 'on-the-way', 'in-progress', 'co
 
 export default function AdminPage() {
   const router = useRouter();
-  const { isAuthenticated, isLoading } = useAuthStore();
+  const { user: authUser, isAuthenticated, isLoading } = useAuthStore();
   const [authorized, setAuthorized] = useState(false);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
@@ -259,25 +261,66 @@ export default function AdminPage() {
     <div className="min-h-screen px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
         <section className="rounded-[32px] bg-slate-950 p-8 text-white shadow-2xl shadow-slate-200">
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div>
-              <p className="text-sm uppercase tracking-[0.2em] text-slate-400">Admin dashboard</p>
-              <h1 className="mt-3 text-4xl font-semibold">Manage bookings, users, and providers</h1>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-300">
-                Review platform activity, recent service requests, provider approvals, and customer accounts from one place.
-              </p>
+          <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-start gap-4">
+              <Link href="/admin/settings" title="Edit profile & photo" className="group relative shrink-0">
+                <UserAvatar
+                  src={authUser?.profilePic}
+                  name={authUser?.username || 'Admin'}
+                  className="h-16 w-16 rounded-full border-2 border-white/25 shadow-lg"
+                />
+                <span className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 text-white ring-2 ring-slate-950 transition group-hover:scale-110">
+                  <Camera className="h-3 w-3" />
+                </span>
+              </Link>
+              <div>
+                <p className="text-sm uppercase tracking-[0.2em] text-slate-400">Admin dashboard</p>
+                <h1 className="mt-1 text-3xl font-semibold sm:text-4xl">Welcome, {authUser?.username || 'Admin'}</h1>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-300">
+                  Manage bookings, services, providers, offers, users, complaints, and contact messages from one place.
+                </p>
+              </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex flex-col sm:flex-row gap-3 shrink-0">
+              <Link
+                href="/admin/settings"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+              >
+                <Camera className="h-4 w-4" />
+                Edit Profile
+              </Link>
               <button
                 onClick={() => void loadAdminData()}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-5 py-3 text-sm font-medium text-white"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-white/15 px-5 py-3 text-sm font-medium text-white transition hover:bg-white/10"
               >
                 <RefreshCw className="h-4 w-4" />
                 Refresh
               </button>
             </div>
           </div>
+        </section>
+
+        <section className="mt-6 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+          {[
+            { href: '/admin/booking', label: 'Bookings', icon: ClipboardList },
+            { href: '/admin/services', label: 'Services', icon: Wrench },
+            { href: '/admin/providers', label: 'Providers', icon: BriefcaseBusiness },
+            { href: '/admin/offers', label: 'Offers', icon: Tag },
+            { href: '/admin/users', label: 'Users', icon: UsersRound },
+            { href: '/admin/deletions', label: 'Deletions', icon: ShieldCheck },
+            { href: '/admin/contacts', label: 'Contacts', icon: Headphones },
+            { href: '/admin/complaints', label: 'Complaints', icon: CircleAlert },
+          ].map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
+            >
+              <Icon className="h-5 w-5 text-blue-600" />
+              <span className="text-xs font-bold text-slate-800">{label}</span>
+            </Link>
+          ))}
         </section>
 
 

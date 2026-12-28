@@ -10,6 +10,7 @@ interface User {
   profilePic?: string;
   isAdmin: boolean;
   role?: 'customer' | 'provider' | 'admin';
+  authProvider?: 'local' | 'google';
   isVerified?: boolean;
 }
 
@@ -36,6 +37,7 @@ interface AuthState {
   verifyOTP: (email: string, otp: string) => Promise<boolean>;
   logout: () => Promise<void>;
   checkAuth: () => void;
+  refreshUser: () => Promise<void>;
 }
 
 const API_URL = getApiBaseUrl();
@@ -71,6 +73,29 @@ export const useAuthStore = create<AuthState>((set) => ({
       isAuthenticated: Boolean(token),
       isLoading: false,
     });
+  },
+
+  refreshUser: async () => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+    if (!token) return;
+    try {
+      const response = await fetch(`${API_URL}/user/verify`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return;
+      const data = (await response.json()) as { payload?: User };
+      if (data.payload) {
+        const normalized: User = {
+          ...data.payload,
+          id: data.payload.id || data.payload._id,
+          mobile: data.payload.mobile || '',
+        };
+        localStorage.setItem('user', JSON.stringify(normalized));
+        set({ user: normalized, isAuthenticated: true, isLoading: false });
+      }
+    } catch {
+      // keep cached local user if backend is unreachable
+    }
   },
 
   login: async (email: string, password: string) => {

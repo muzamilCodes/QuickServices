@@ -41,6 +41,7 @@ export default function UserAvatar({
       {resolved && (
         // eslint-disable-next-line @next/next/no-img-element
         <img
+          key={resolved}
           src={resolved}
           alt={`${name || 'user'} avatar`}
           className="absolute inset-0 h-full w-full object-cover"
