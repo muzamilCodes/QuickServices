@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'quickservices-shell-v4';
+const CACHE_VERSION = 'quickservices-shell-v5';
 
 const IS_LOCAL_HOST =
   self.location.hostname === 'localhost' ||
@@ -111,6 +111,10 @@ function isCacheablePublicAsset(url) {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
 
+  // Never intercept localhost/127.0.0.1 requests — avoids false "No Internet Connection"
+  // screens when the local dev server is stopped, restarting, or recompiling.
+  if (IS_LOCAL_HOST) return;
+
   // Never intercept or cache mutations (bookings, payments, OTPs, login, etc.)
   if (request.method !== 'GET') return;
 
@@ -141,15 +145,20 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Document navigations: always Network-First, never cache HTML pages,
-  // and serve the branded offline page when the network is unavailable.
+  // Document navigations: always Network-First with 1 quick retry, never cache HTML pages,
+  // and serve the branded offline page only if the network is genuinely unavailable.
   if (request.mode === 'navigate') {
     event.respondWith(
       (async () => {
         try {
           return await fetch(request);
         } catch {
-          return offlineResponse();
+          try {
+            await new Promise((resolve) => setTimeout(resolve, 250));
+            return await fetch(request);
+          } catch {
+            return offlineResponse();
+          }
         }
       })()
     );
