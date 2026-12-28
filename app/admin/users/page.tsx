@@ -250,15 +250,15 @@ setUsers((prev) => (prev || []).map(u => u._id === userId ? {...u, isActive: !is
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {users?.map((user) => (
             <div key={user._id} className="rounded-[24px] border border-slate-200 bg-white/90 p-6 shadow-lg hover:shadow-xl transition-all">
-              <div className="flex items-start justify-between mb-4">
-                <div>
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-full bg-gradient-to-r from-blue-500 to-indigo-600 flex items-center justify-center text-white font-semibold">
+              <div className="flex items-start justify-between gap-2 mb-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="h-10 w-10 shrink-0 rounded-full bg-gradient-to-r from-blue-500 to-indigo-600 flex items-center justify-center text-white font-semibold">
 {(user.username || "U").charAt(0).toUpperCase()}
                     </div>
-                    <div>
-                      <h3 className="font-semibold text-slate-950">{user.username}</h3>
-                      <p className="text-sm text-slate-600">{user.email}</p>
+                    <div className="min-w-0">
+                      <h3 className="font-semibold text-slate-950 truncate">{user.username}</h3>
+                      <p className="text-sm text-slate-600 break-all">{user.email}</p>
                     </div>
                   </div>
                   {user.mobile && <p className="text-sm text-slate-500 mt-2 flex items-center gap-1"><Phone className="h-4 w-4" /> {user.mobile}</p>}
@@ -285,7 +285,7 @@ setUsers((prev) => (prev || []).map(u => u._id === userId ? {...u, isActive: !is
               <div className="text-xs text-slate-500 mb-4">
                 Joined {new Date(user.createdAt).toLocaleDateString()}
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => openEditModal(user)}
                   className="flex-1 py-2 px-3 rounded-lg text-xs font-medium bg-amber-50 text-amber-700 hover:bg-amber-100 transition flex items-center justify-center gap-1"

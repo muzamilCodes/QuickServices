@@ -21,11 +21,13 @@ import {
   Wrench,
   CheckCircle,
   XCircle,
-  IndianRupee
+  IndianRupee,
+  WifiOff
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { getApiBaseUrl } from "@/lib/apiBase";
 import { servicesById } from "@/lib/services";
+import { usePwa } from "@/components/PwaProvider";
 
 // Leaflet-backed live map is heavy and below the fold — load it client-side only
 const LiveTrackingMap = dynamic(() => import("@/components/LiveTrackingMap"), {
@@ -94,6 +96,7 @@ export default function BookingDetailPage() {
   const [copiedPhone, setCopiedPhone] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [approving, setApproving] = useState(false);
+  const { isOnline } = usePwa();
 
   const API_URL = getApiBaseUrl();
 
@@ -152,6 +155,10 @@ export default function BookingDetailPage() {
 
   const resolveAdditionalCharge = async (action: 'approve' | 'reject') => {
     if (!bookingId) return;
+    if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      setFetchError('You are offline. Reconnect to respond to payment or additional charge updates.');
+      return;
+    }
     setApproving(true);
     try {
       const res = await fetch(`${API_URL}/bookings/${bookingId}/additional-charge/resolve`, {
@@ -245,6 +252,13 @@ export default function BookingDetailPage() {
             {refreshing ? 'Refreshing...' : 'Refresh Live Status'}
           </button>
         </div>
+
+        {!isOnline && (
+          <div className="flex items-center gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900">
+            <WifiOff className="h-4 w-4 shrink-0" />
+            <span>You are offline. Live GPS tracking and payment actions are paused until you reconnect.</span>
+          </div>
+        )}
 
         {/* Live Tracking Radar Banner */}
         <div className="relative overflow-hidden rounded-3xl bg-slate-950 p-6 sm:p-8 text-white shadow-2xl">

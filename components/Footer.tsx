@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Mail, MapPin, Phone, Wrench } from 'lucide-react';
+import InstallAppButton from '@/components/InstallAppButton';
 
 const quickLinks = [
   { name: 'Home', href: '/' },
@@ -35,7 +36,7 @@ export default function Footer() {
           </div>
 
           {/* Quick Links */}
-          <div className="flex flex-wrap gap-x-5 gap-y-2 flex-1">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 flex-1">
             {quickLinks.map((link) => (
               <Link
                 key={link.name}
@@ -45,6 +46,7 @@ export default function Footer() {
                 {link.name}
               </Link>
             ))}
+            <InstallAppButton variant="footer" />
           </div>
         </div>
 

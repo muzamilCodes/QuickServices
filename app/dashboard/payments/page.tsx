@@ -16,10 +16,13 @@ import {
   ShieldCheck,
   Building,
   User,
-  X
+  X,
+  WifiOff,
+  RefreshCw
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { getApiBaseUrl } from '@/lib/apiBase';
+import { usePwa } from '@/components/PwaProvider';
 
 interface Booking {
   _id: string;
@@ -41,14 +44,22 @@ export default function PaymentsPage() {
   const router = useRouter();
   const API = getApiBaseUrl();
   const { user, isAuthenticated, isLoading: authLoading } = useAuthStore();
+  const { isOnline, retryConnection } = usePwa();
 
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
   const [selectedInvoice, setSelectedInvoice] = useState<Booking | null>(null);
 
   const fetchPayments = useCallback(async () => {
     const token = localStorage.getItem('token');
     if (!token) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setFetchError('You are currently offline. Reconnect to load your latest payment and invoice records.');
+      setLoading(false);
+      return;
+    }
+    setFetchError('');
     try {
       const res = await fetch(`${API}/bookings/my-bookings`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -56,9 +67,12 @@ export default function PaymentsPage() {
       const data = await res.json();
       if (data.success && Array.isArray(data.bookings)) {
         setBookings(data.bookings);
+      } else if (!res.ok) {
+        setFetchError(data.message || 'Unable to load payment records right now.');
       }
     } catch (e) {
       console.error(e);
+      setFetchError('Unable to reach the server. Please check your internet connection and retry.');
     } finally {
       setLoading(false);
     }
@@ -146,6 +160,30 @@ export default function PaymentsPage() {
           <span className="text-xs text-slate-500 font-semibold">{bookings.length} Total Bookings</span>
         </div>
 
+        {(!isOnline || fetchError) && (
+          <div className="m-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900">
+            <div className="flex items-center gap-2">
+              <WifiOff className="h-4 w-4 shrink-0" />
+              <span>
+                {!isOnline
+                  ? 'You are offline. Live payment status and invoices require an active connection.'
+                  : fetchError}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                setLoading(true);
+                await retryConnection();
+                await fetchPayments();
+              }}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-amber-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-800 transition shrink-0"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Retry
+            </button>
+          </div>
+        )}
+
         {loading ? (
           <div className="flex justify-center py-16">
             <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
@@ -166,7 +204,7 @@ export default function PaymentsPage() {
                     <h3 className="font-extrabold text-sm text-slate-900 capitalize">
                       {b.serviceType.replace('-', ' ')} Service
                     </h3>
-                    <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-2">
+                    <p className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <span>Invoice #{b._id.slice(-6).toUpperCase()}</span>
                       <span>•</span>
                       <span>{new Date(b.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
@@ -244,7 +282,8 @@ export default function PaymentsPage() {
 
             {/* Line Item */}
             <div className="border border-slate-200 rounded-2xl overflow-hidden">
-              <table className="w-full text-xs text-left">
+              <div className="overflow-x-auto">
+              <table className="w-full min-w-[380px] text-xs text-left">
                 <thead className="bg-slate-100 text-slate-600 font-bold border-b border-slate-200">
                   <tr>
                     <th className="p-3">Description</th>
@@ -267,6 +306,7 @@ export default function PaymentsPage() {
                   </tr>
                 </tbody>
               </table>
+              </div>
 
               <div className="p-4 bg-slate-50 border-t border-slate-200 space-y-1.5 text-xs text-right">
                 <div className="flex justify-between text-slate-500">

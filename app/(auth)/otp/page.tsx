@@ -64,6 +64,10 @@ export default function OTPPage() {
   }, [router]);
 
   const handleVerify = async () => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      toast.error("You are offline. Reconnect to verify your OTP.");
+      return;
+    }
     const cleanOtp = otp.trim();
     if (cleanOtp.length !== 6) {
       toast.error("Enter 6-digit OTP");

@@ -32,7 +32,8 @@ import {
   Pencil,
   X,
   Sparkles,
-  Check
+  Check,
+  RefreshCw
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/store/authStore';
@@ -134,7 +135,11 @@ export default function ProviderDashboardPage() {
   const [assignedBookings, setAssignedBookings] = useState<BookingItem[]>([]);
   const [availableBookings, setAvailableBookings] = useState<BookingItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [bookingFilter, setBookingFilter] = useState<'all' | 'active' | 'completed' | 'cancelled'>('all');
+  const [dismissedRequestIds, setDismissedRequestIds] = useState<string[]>([]);
 
   // New Service Form State with Dynamic Pricing Units
   const [newService, setNewService] = useState({
@@ -293,10 +298,12 @@ export default function ProviderDashboardPage() {
     }
   };
 
-  const fetchProviderData = useCallback(async () => {
+  const fetchProviderData = useCallback(async (isManualRefresh = false) => {
+    if (isManualRefresh) setRefreshing(true);
     try {
       const token = localStorage.getItem('token');
       if (!token) return;
+      setLoadError(null);
 
       const [profRes, bookRes] = await Promise.all([
         fetch(`${API_URL}/providers/me`, {
@@ -328,6 +335,8 @@ export default function ProviderDashboardPage() {
           profilePicture: profData.provider.profilePicture || '',
           isAvailable: profData.provider.isAvailable !== false
         });
+      } else if (!profRes.ok) {
+        setLoadError(profData.message || 'Could not load provider profile.');
       }
 
       if (bookData.success) {
@@ -336,8 +345,10 @@ export default function ProviderDashboardPage() {
       }
     } catch (err) {
       console.error(err);
+      setLoadError('Network error while loading your dashboard. Please retry.');
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [API_URL]);
 
@@ -385,6 +396,10 @@ export default function ProviderDashboardPage() {
 
   // Handle Accept or Reject
   const handleBookingAction = async (bookingId: string, action: 'accept' | 'reject') => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      toast.error('You are offline. Reconnect to respond to booking requests.');
+      return;
+    }
     let reason = '';
     if (action === 'reject') {
       const inputReason = window.prompt('Please provide a reason for declining this booking request (optional):', 'Scheduling conflict or outside service area');
@@ -419,6 +434,10 @@ export default function ProviderDashboardPage() {
 
   // Handle Provider Status Updates (on-the-way, in-progress, completed)
   const updateStatus = async (bookingId: string, newStatus: string) => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      toast.error('You are offline. Reconnect to update booking status.');
+      return;
+    }
     setActionLoadingId(bookingId);
     try {
       const token = localStorage.getItem('token');
@@ -862,6 +881,29 @@ export default function ProviderDashboardPage() {
     );
   }
 
+  const activeStatuses = ['pending', 'accepted', 'on-the-way', 'in-progress'];
+  const activeBookingsCount = assignedBookings.filter((b) => activeStatuses.includes(b.status)).length;
+  const completedBookingsCount = assignedBookings.filter((b) => b.status === 'completed').length;
+  const cancelledBookingsCount = assignedBookings.filter((b) => b.status === 'cancelled').length;
+  const visibleAvailableBookings = availableBookings.filter((req) => !dismissedRequestIds.includes(req._id));
+  const filteredAssignedBookings = assignedBookings.filter((b) => {
+    if (bookingFilter === 'active') return activeStatuses.includes(b.status);
+    if (bookingFilter === 'completed') return b.status === 'completed';
+    if (bookingFilter === 'cancelled') return b.status === 'cancelled';
+    return true;
+  });
+  const displayPhone = provider?.phone || user?.mobile || '';
+  const formatPreferredDate = (dateStr?: string) => {
+    if (!dateStr) return 'Express';
+    const parsed = new Date(dateStr);
+    if (Number.isNaN(parsed.getTime())) return dateStr;
+    return parsed.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+  const getCleanPhone = (raw?: string) => {
+    const digits = (raw || '').replace(/\D/g, '').slice(-10);
+    return digits.length >= 10 ? digits : '';
+  };
+
   return (
     <div className="min-h-screen bg-slate-50/70 pb-20">
       
@@ -895,10 +937,14 @@ export default function ProviderDashboardPage() {
                     </span>
                   )}
                 </div>
-                <p className="mt-1 text-xs sm:text-sm text-slate-300 flex items-center gap-2">
+                <p className="mt-1 text-xs sm:text-sm text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span>{provider?.category || 'Service Specialist'}</span>
-                  <span>•</span>
-                  <span>📞 {provider?.phone || user?.mobile}</span>
+                  {displayPhone && (
+                    <>
+                      <span>•</span>
+                      <span>📞 {displayPhone}</span>
+                    </>
+                  )}
                   <span>•</span>
                   <span>📍 {provider?.location?.city || 'Kashmir'}</span>
                 </p>
@@ -921,26 +967,35 @@ export default function ProviderDashboardPage() {
                 <span>{provider?.isAvailable ? 'STATUS: ONLINE (Accepting Jobs)' : 'STATUS: OFFLINE (Paused)'}</span>
               </button>
 
-              <div className="flex items-center gap-3 bg-white/10 rounded-2xl p-3 backdrop-blur text-center text-xs">
-                <div className="px-3">
-                  <p className="text-slate-400 font-semibold">Active Jobs</p>
-                  <p className="text-xl font-black text-white">{assignedBookings.length}</p>
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3 bg-white/10 rounded-2xl p-3 backdrop-blur text-center text-xs">
+                <div className="px-2.5 sm:px-3">
+                  <p className="text-slate-300 font-semibold">Active Jobs</p>
+                  <p className="text-xl font-black text-white">{activeBookingsCount}</p>
                 </div>
                 <div className="h-8 w-px bg-white/20" />
-                <div className="px-3">
-                  <p className="text-slate-400 font-semibold">Services</p>
+                <div className="px-2.5 sm:px-3">
+                  <p className="text-slate-300 font-semibold">Completed</p>
+                  <p className="text-xl font-black text-sky-300">{completedBookingsCount}</p>
+                </div>
+                <div className="h-8 w-px bg-white/20" />
+                <div className="px-2.5 sm:px-3">
+                  <p className="text-slate-300 font-semibold">Services</p>
                   <p className="text-xl font-black text-emerald-300">
                     {(provider?.services?.length || 0) + (provider?.customServices?.length || 0)}
                   </p>
                 </div>
                 <div className="h-8 w-px bg-white/20" />
-                <div className="px-3">
-                  <p className="text-slate-400 font-semibold">Rating</p>
-                  <p className="text-xl font-black text-amber-300">
-                    {provider?.totalRatings && provider.totalRatings > 0
-                      ? `★ ${provider.rating} (${provider.totalRatings})`
-                      : 'No reviews yet'}
-                  </p>
+                <div className="px-2.5 sm:px-3">
+                  <p className="text-slate-300 font-semibold">Rating</p>
+                  {provider?.totalRatings && provider.totalRatings > 0 ? (
+                    <p className="text-xl font-black text-amber-300 whitespace-nowrap">
+                      ★ {provider.rating} ({provider.totalRatings})
+                    </p>
+                  ) : (
+                    <p className="text-sm font-bold text-amber-200/90 mt-1 whitespace-nowrap">
+                      No reviews yet
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -956,7 +1011,7 @@ export default function ProviderDashboardPage() {
                   : 'bg-white/10 text-white hover:bg-white/20'
               }`}
             >
-              My Bookings & Jobs ({assignedBookings.length + availableBookings.length})
+              My Bookings & Jobs ({assignedBookings.length + visibleAvailableBookings.length})
             </button>
             <button
               onClick={() => setActiveTab('services')}
@@ -1010,28 +1065,77 @@ export default function ProviderDashboardPage() {
           </div>
         )}
 
+        {/* Load Error Banner */}
+        {loadError && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3.5 text-xs font-semibold text-rose-800">
+            <span className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              {loadError}
+            </span>
+            <button
+              type="button"
+              onClick={() => void fetchProviderData(true)}
+              className="rounded-xl bg-rose-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-rose-700 transition"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* ==================== TAB 1: BOOKINGS ==================== */}
         {activeTab === 'bookings' && (
           <div className="space-y-8">
             
             {/* 1. Assigned Jobs */}
             <div>
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
                 <h2 className="text-xl font-extrabold text-slate-950 flex items-center gap-2">
                   <Wrench className="h-5 w-5 text-blue-600" /> My Assigned Service Requests
                 </h2>
-                <span className="text-xs font-semibold text-slate-500">
-                  {assignedBookings.length} bookings
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {([
+                    { id: 'all', label: `All (${assignedBookings.length})` },
+                    { id: 'active', label: `Active (${activeBookingsCount})` },
+                    { id: 'completed', label: `Completed (${completedBookingsCount})` },
+                    { id: 'cancelled', label: `Cancelled (${cancelledBookingsCount})` },
+                  ] as const).map((pill) => (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      onClick={() => setBookingFilter(pill.id)}
+                      className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${
+                        bookingFilter === pill.id
+                          ? 'bg-slate-950 text-white shadow-sm'
+                          : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => void fetchProviderData(true)}
+                    disabled={refreshing}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 transition disabled:opacity-60"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+                    Refresh
+                  </button>
+                </div>
               </div>
 
-              {assignedBookings.length === 0 ? (
-                <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500">
-                  No active assigned bookings yet. Check incoming job requests below!
+              {filteredAssignedBookings.length === 0 ? (
+                <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500 text-sm">
+                  {assignedBookings.length === 0
+                    ? 'No assigned bookings yet. Check incoming job requests below!'
+                    : `No ${bookingFilter} bookings found.`}
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {assignedBookings.map((b) => (
+                  {filteredAssignedBookings.map((b) => {
+                    const cleanCustomerPhone = getCleanPhone(b.customerPhone);
+                    const navQuery = [b.address?.fullAddress, b.address?.city].filter(Boolean).join(' ').trim();
+                    return (
                     <div key={b._id} className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-md hover:shadow-lg transition space-y-4">
                       
                       <div className="flex items-start justify-between">
@@ -1050,10 +1154,14 @@ export default function ProviderDashboardPage() {
                         <span className={`rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider ${
                           b.status === 'completed'
                             ? 'bg-emerald-100 text-emerald-800'
+                            : b.status === 'cancelled'
+                            ? 'bg-rose-100 text-rose-800'
                             : b.status === 'on-the-way'
                             ? 'bg-indigo-100 text-indigo-800 animate-pulse'
                             : b.status === 'in-progress'
                             ? 'bg-blue-100 text-blue-800'
+                            : b.status === 'accepted'
+                            ? 'bg-sky-100 text-sky-800'
                             : 'bg-amber-100 text-amber-800'
                         }`}>
                           {b.status}
@@ -1062,23 +1170,23 @@ export default function ProviderDashboardPage() {
 
                       {/* Customer Details & Address */}
                       <div className="rounded-2xl bg-slate-50 p-3.5 space-y-2 text-xs">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="text-slate-500">Customer:</span>
                           <span className="font-bold text-slate-900">{b.customerName || 'Customer'}</span>
                         </div>
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="text-slate-500">Address:</span>
                           <span className="font-medium text-slate-800 text-right max-w-[220px]">
-                            {b.address?.fullAddress || 'Address on file'}, {b.address?.city || ''}
+                            {[b.address?.fullAddress || 'Address on file', b.address?.city].filter(Boolean).join(', ')}
                           </span>
                         </div>
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="text-slate-500">Preferred Slot:</span>
-                          <span className="font-medium text-slate-800">
-                            {b.preferredDate || 'Express'} • {b.preferredTime || 'ASAP'}
+                          <span className="font-medium text-slate-800 text-right">
+                            {formatPreferredDate(b.preferredDate)} • {b.preferredTime || 'ASAP'}
                           </span>
                         </div>
-                        {b.amount && (
+                        {typeof b.amount === 'number' && b.amount > 0 && (
                           <div className="flex items-center justify-between pt-1 border-t border-slate-200">
                             <span className="font-bold text-slate-600">Earnings / Price:</span>
                             <span className="font-extrabold text-emerald-600 font-mono">₹{b.amount}</span>
@@ -1088,28 +1196,46 @@ export default function ProviderDashboardPage() {
 
                       {/* Contact & Navigation Buttons */}
                       <div className="grid grid-cols-3 gap-2">
-                        <a
-                          href={`tel:${b.customerPhone}`}
-                          className="flex items-center justify-center gap-1 rounded-xl border border-blue-200 bg-blue-50 py-2.5 text-xs font-bold text-blue-700 hover:bg-blue-100 transition"
-                        >
-                          <Phone className="h-3.5 w-3.5" /> Call
-                        </a>
-                        <a
-                          href={`https://wa.me/91${b.customerPhone?.replace(/\D/g, '').slice(-10)}?text=Hello%20${encodeURIComponent(b.customerName || 'Customer')},%20I%20am%20your%20QuickServices%20Technician%20for%20booking%20#${b._id.slice(-6)}.`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 py-2.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 transition"
-                        >
-                          <MessageSquare className="h-3.5 w-3.5" /> WhatsApp
-                        </a>
-                        <a
-                          href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent((b.address?.fullAddress || '') + ' ' + (b.address?.city || ''))}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="flex items-center justify-center gap-1 rounded-xl border border-slate-300 bg-slate-100 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-200 transition"
-                        >
-                          <MapPin className="h-3.5 w-3.5 text-red-600" /> Navigate
-                        </a>
+                        {cleanCustomerPhone ? (
+                          <a
+                            href={`tel:+91${cleanCustomerPhone}`}
+                            className="flex items-center justify-center gap-1 rounded-xl border border-blue-200 bg-blue-50 py-2.5 text-xs font-bold text-blue-700 hover:bg-blue-100 transition"
+                          >
+                            <Phone className="h-3.5 w-3.5" /> Call
+                          </a>
+                        ) : (
+                          <span className="flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-bold text-slate-400 cursor-not-allowed">
+                            <Phone className="h-3.5 w-3.5" /> No Phone
+                          </span>
+                        )}
+                        {cleanCustomerPhone ? (
+                          <a
+                            href={`https://wa.me/91${cleanCustomerPhone}?text=Hello%20${encodeURIComponent(b.customerName || 'Customer')},%20I%20am%20your%20QuickServices%20Technician%20for%20booking%20#${b._id.slice(-6)}.`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 py-2.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 transition"
+                          >
+                            <MessageSquare className="h-3.5 w-3.5" /> WhatsApp
+                          </a>
+                        ) : (
+                          <span className="flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-bold text-slate-400 cursor-not-allowed">
+                            <MessageSquare className="h-3.5 w-3.5" /> WhatsApp
+                          </span>
+                        )}
+                        {navQuery ? (
+                          <a
+                            href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(navQuery)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex items-center justify-center gap-1 rounded-xl border border-slate-300 bg-slate-100 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-200 transition"
+                          >
+                            <MapPin className="h-3.5 w-3.5 text-red-600" /> Navigate
+                          </a>
+                        ) : (
+                          <span className="flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-bold text-slate-400 cursor-not-allowed">
+                            <MapPin className="h-3.5 w-3.5" /> Navigate
+                          </span>
+                        )}
                       </div>
 
                       {/* If pending, provider must accept or reject */}
@@ -1216,24 +1342,36 @@ export default function ProviderDashboardPage() {
                       </button>
 
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
 
             {/* 2. Available Incoming Requests */}
             <div className="pt-8 border-t border-slate-200">
-              <h2 className="text-xl font-extrabold text-slate-950 mb-4 flex items-center gap-2">
-                <Radio className="h-5 w-5 text-amber-500" /> Unassigned Incoming Requests
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 className="text-xl font-extrabold text-slate-950 flex items-center gap-2">
+                  <Radio className="h-5 w-5 text-amber-500" /> Unassigned Incoming Requests
+                </h2>
+                {dismissedRequestIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setDismissedRequestIds([])}
+                    className="text-xs font-bold text-blue-600 hover:underline"
+                  >
+                    Show {dismissedRequestIds.length} hidden request{dismissedRequestIds.length === 1 ? '' : 's'}
+                  </button>
+                )}
+              </div>
 
-              {availableBookings.length === 0 ? (
+              {visibleAvailableBookings.length === 0 ? (
                 <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-slate-500 text-xs">
                   No new unassigned requests in your category right now.
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {availableBookings.map((req) => (
+                  {visibleAvailableBookings.map((req) => (
                     <div key={req._id} className="rounded-2xl border border-amber-200 bg-amber-50/50 p-5 space-y-3">
                       <div className="flex items-center justify-between">
                         <span className="font-bold text-slate-900 text-sm">
@@ -1244,19 +1382,25 @@ export default function ProviderDashboardPage() {
                         </span>
                       </div>
                       <p className="text-xs text-slate-600">
-                        📍 {req.address?.fullAddress}, {req.address?.city}
+                        📍 {[req.address?.fullAddress, req.address?.city].filter(Boolean).join(', ') || 'Address on file'}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        🗓 {formatPreferredDate(req.preferredDate)} • {req.preferredTime || 'ASAP'}
                       </p>
                       <div className="flex items-center gap-2 pt-2">
                         <button
                           onClick={() => void handleBookingAction(req._id, 'accept')}
-                          disabled={actionLoadingId === req._id}
-                          className="flex-1 rounded-xl bg-slate-950 py-2.5 text-xs font-bold text-white hover:bg-slate-800 transition"
+                          disabled={actionLoadingId === req._id || !provider?.isApproved}
+                          className="flex-1 rounded-xl bg-slate-950 py-2.5 text-xs font-bold text-white hover:bg-slate-800 transition disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           Accept Booking
                         </button>
                         <button
-                          onClick={() => void handleBookingAction(req._id, 'reject')}
-                          disabled={actionLoadingId === req._id}
+                          type="button"
+                          onClick={() => {
+                            setDismissedRequestIds((prev) => (prev.includes(req._id) ? prev : [...prev, req._id]));
+                            toast.success('Request hidden from your feed.');
+                          }}
                           className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-100 transition"
                         >
                           Ignore

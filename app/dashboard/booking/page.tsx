@@ -20,12 +20,15 @@ import {
   Loader2,
   Sparkles,
   Layers,
-  Info
+  Info,
+  WifiOff,
+  RefreshCw
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { getApiBaseUrl } from '@/lib/apiBase';
 import { toLocalDateInput } from '@/lib/utils';
 import Breadcrumbs from '@/components/Breadcrumbs';
+import { usePwa } from '@/components/PwaProvider';
 import type { LocationData } from '@/components/CustomerLocationPicker';
 import ProviderCard, { ProviderDetails, AvailabilityInfo } from '@/components/ProviderCard';
 
@@ -79,6 +82,7 @@ function BookingPageContent() {
   }, []);
 
   const { user, isAuthenticated, isLoading: authLoading } = useAuthStore();
+  const { isOnline, retryConnection } = usePwa();
   const formRef = useRef<HTMLFormElement>(null);
 
   // Core Service & Provider State
@@ -242,6 +246,11 @@ function BookingPageContent() {
     e.preventDefault();
     setErrorMessage('');
 
+    if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      setErrorMessage('You are offline. Bookings require an active internet connection so we can dispatch a specialist and verify your OTP.');
+      return;
+    }
+
     // Validation
     if (!customerName.trim()) {
       setErrorMessage('Please enter your full name.');
@@ -316,6 +325,10 @@ function BookingPageContent() {
 
   // Verify OTP
   const handleVerifyOTP = async () => {
+    if (!isOnline || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+      setErrorMessage('You are offline. Please reconnect to verify your OTP and confirm your booking.');
+      return;
+    }
     if (!otp || otp.length < 6) {
       setErrorMessage('Please enter the full 6-digit verification code.');
       return;
@@ -381,12 +394,28 @@ function BookingPageContent() {
         <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 mb-4">
           <AlertCircle className="h-8 w-8" />
         </div>
-        <h2 className="text-2xl font-black text-slate-900 dark:text-white">Service Not Found</h2>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{fetchError}</p>
-        <div className="mt-6 flex gap-3">
+        <h2 className="text-2xl font-black text-slate-900 dark:text-white">
+          {!isOnline ? 'You Are Offline' : 'Service Not Found'}
+        </h2>
+        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+          {!isOnline
+            ? 'Booking details require an active internet connection. Reconnect and retry to load available slots.'
+            : fetchError}
+        </p>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <button
+            type="button"
+            onClick={async () => {
+              await retryConnection();
+              void fetchServiceDetails(selectedDate);
+            }}
+            className="inline-flex items-center gap-2 rounded-2xl bg-blue-600 px-5 py-3 text-xs font-bold text-white shadow-md hover:bg-blue-700 transition"
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> Retry
+          </button>
           <Link
             href="/services"
-            className="rounded-2xl bg-blue-600 px-5 py-3 text-xs font-bold text-white shadow-md hover:bg-blue-700 transition"
+            className="rounded-2xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-5 py-3 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 transition"
           >
             Browse All Services
           </Link>
@@ -686,6 +715,13 @@ function BookingPageContent() {
                 </div>
               </div>
 
+              {!isOnline && (
+                <div className="flex items-center gap-2 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 px-4 py-3 text-xs font-bold text-amber-900 dark:text-amber-200">
+                  <WifiOff className="h-4 w-4 shrink-0" />
+                  <span>You are offline. Booking submission is disabled until your internet connection returns.</span>
+                </div>
+              )}
+
               {/* Error Message */}
               {errorMessage && (
                 <div className="flex items-center gap-2 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 px-4 py-3 text-xs font-bold text-rose-700 dark:text-rose-400">
@@ -697,7 +733,7 @@ function BookingPageContent() {
               {/* Submit Button */}
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !isOnline}
                 className="w-full flex items-center justify-center gap-2 rounded-2xl bg-slate-950 dark:bg-blue-600 hover:bg-slate-800 dark:hover:bg-blue-700 text-white py-3.5 px-6 text-sm font-extrabold shadow-xl shadow-slate-900/10 dark:shadow-blue-600/20 transition active:scale-[0.99] disabled:opacity-60 cursor-pointer"
               >
                 {submitting ? (
@@ -705,6 +741,8 @@ function BookingPageContent() {
                     <Loader2 className="h-4 w-4 animate-spin" />
                     <span>Processing Booking...</span>
                   </>
+                ) : !isOnline ? (
+                  <span>Reconnect to Confirm Booking</span>
                 ) : (
                   <span>Confirm Booking · ₹{finalPayableAmount}</span>
                 )}
@@ -758,11 +796,13 @@ function BookingPageContent() {
               <button
                 type="button"
                 onClick={handleVerifyOTP}
-                disabled={submitting || otp.length < 6}
+                disabled={submitting || otp.length < 6 || !isOnline}
                 className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 py-3 px-4 text-xs font-bold text-white shadow-md hover:bg-blue-700 transition disabled:opacity-50"
               >
                 {submitting ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
+                ) : !isOnline ? (
+                  <span>Offline — Reconnect</span>
                 ) : (
                   <span>Verify & Confirm</span>
                 )}

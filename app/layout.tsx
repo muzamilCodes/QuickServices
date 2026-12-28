@@ -14,10 +14,12 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,
+  viewportFit: 'cover',
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  applicationName: 'QuickServices',
   title: {
     default: 'QuickServices | Verified Home Services & Repair in Kashmir',
     template: '%s | QuickServices',
@@ -48,9 +50,18 @@ export const metadata: Metadata = {
     canonical: '/',
   },
   icons: {
-    icon: '/favicon.ico',
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icon-192x192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512x512.png', sizes: '512x512', type: 'image/png' },
+    ],
     shortcut: '/favicon.ico',
-    apple: '/apple-touch-icon.png',
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'QuickServices',
   },
   robots: {
     index: true,
@@ -109,6 +120,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="light" data-theme="light" suppressHydrationWarning>
       <head>
+        <meta name="apple-mobile-web-app-capable" content="yes" />
         <script
           dangerouslySetInnerHTML={{
             __html: `
@@ -130,6 +142,16 @@ export default function RootLayout({
                   document.documentElement.classList.add('light');
                 }
               })();
+              window.__qsInstallPrompt = null;
+              window.addEventListener('beforeinstallprompt', function(e) {
+                e.preventDefault();
+                window.__qsInstallPrompt = e;
+                window.dispatchEvent(new CustomEvent('qs:install-available'));
+              });
+              window.addEventListener('appinstalled', function() {
+                window.__qsInstallPrompt = null;
+                window.dispatchEvent(new CustomEvent('qs:app-installed'));
+              });
             `,
           }}
         />

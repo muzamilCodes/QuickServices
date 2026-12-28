@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import UserAvatar from '@/components/UserAvatar';
+import InstallAppButton from '@/components/InstallAppButton';
 
 const NAV_ITEMS = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
@@ -118,7 +119,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </Link>
           </div>
 
-          <div className="flex items-center gap-2.5 rounded-full p-1 pl-1.5 pr-3">
+          <div className="flex items-center gap-2 sm:gap-3 rounded-full p-1 pl-1.5 pr-1 sm:pr-3">
+            <InstallAppButton variant="mobile-icon" className="hidden sm:inline-flex" />
             <Link href="/admin/settings" className="flex items-center gap-2.5 rounded-full transition hover:opacity-80" title="Edit profile & photo">
               <UserAvatar
                 src={user?.profilePic}
@@ -136,7 +138,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         <aside className="hidden lg:flex lg:w-64 lg:flex-col shrink-0 bg-[#0c1833] text-white self-stretch justify-between">
           <div className="p-4 space-y-1">
             {renderNavLinks()}
-            <div className="pt-2">
+            <div className="pt-2 space-y-2">
+              <InstallAppButton variant="sidebar" />
               <button
                 onClick={handleLogout}
                 className="w-full flex items-center gap-3.5 rounded-2xl px-4 py-3 text-sm font-semibold text-slate-300 hover:bg-rose-500/20 hover:text-rose-300 transition-all border border-white/5"
@@ -158,7 +161,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             onClick={() => setSidebarOpen(false)}
           >
             <div
-              className="fixed inset-y-0 left-0 z-50 w-72 bg-[#0c1833] text-white p-4 shadow-2xl flex flex-col justify-between"
+              className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto bg-[#0c1833] text-white p-4 shadow-2xl flex flex-col justify-between gap-4"
               onClick={(e) => e.stopPropagation()}
             >
               <div>
@@ -173,6 +176,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 </div>
                 <div className="space-y-1">
                   {renderNavLinks(() => setSidebarOpen(false))}
+                  <InstallAppButton variant="sidebar" onAction={() => setSidebarOpen(false)} />
                   <button
                     onClick={handleLogout}
                     className="w-full flex items-center gap-3.5 rounded-2xl px-4 py-3 text-sm font-semibold text-rose-300 hover:bg-rose-500/20"

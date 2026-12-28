@@ -29,6 +29,7 @@ import {
 import { useAuthStore } from '@/store/authStore';
 import { getApiBaseUrl } from '@/lib/apiBase';
 import UserAvatar from '@/components/UserAvatar';
+import InstallAppButton from '@/components/InstallAppButton';
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, exact: true },
@@ -154,7 +155,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </nav>
 
           {/* Right User Bar */}
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3 lg:gap-4">
+            <InstallAppButton variant="mobile-icon" className="hidden sm:inline-flex" />
+
             {/* Notification Bell */}
             <Link
               href="/dashboard/notifications"
@@ -214,8 +217,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               );
             })}
 
-            {/* Logout Button */}
-            <div className="pt-2">
+            {/* Install App & Logout Button */}
+            <div className="pt-2 space-y-2">
+              <InstallAppButton variant="sidebar" />
               <button
                 onClick={handleLogout}
                 className="w-full flex items-center gap-3.5 rounded-2xl px-4 py-3 text-sm font-semibold text-slate-300 hover:bg-rose-500/20 hover:text-rose-300 transition-all border border-white/5"
@@ -253,7 +257,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             onClick={() => setSidebarOpen(false)}
           >
             <div
-              className="fixed inset-y-0 left-0 z-50 w-72 bg-[#0c1833] text-white p-4 shadow-2xl flex flex-col justify-between"
+              className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] overflow-y-auto bg-[#0c1833] text-white p-4 shadow-2xl flex flex-col justify-between gap-4"
               onClick={(e) => e.stopPropagation()}
             >
               <div>
@@ -291,6 +295,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       </Link>
                     );
                   })}
+                  <InstallAppButton variant="sidebar" onAction={() => setSidebarOpen(false)} />
                   <button
                     onClick={handleLogout}
                     className="w-full flex items-center gap-3.5 rounded-2xl px-4 py-3 text-sm font-semibold text-rose-300 hover:bg-rose-500/20"

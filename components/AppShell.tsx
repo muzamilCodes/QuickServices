@@ -7,6 +7,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import CookieConsent from '@/components/CookieConsent';
 import FloatingContact from '@/components/FloatingContact';
+import { PwaProvider } from '@/components/PwaProvider';
 import { useAuthStore } from '@/store/authStore';
 
 const authRoutes = new Set([
@@ -69,13 +70,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <>
+    <PwaProvider>
       {!hideChrome && <Navbar />}
       <main className={hideChrome ? '' : 'pt-20'}>{children}</main>
       {!hideChrome && <Footer />}
       {showFloatingContact && <FloatingContact />}
       <CookieConsent />
       <Toaster position="top-right" />
-    </>
+    </PwaProvider>
   );
 }

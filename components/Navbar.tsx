@@ -23,6 +23,7 @@ import ThemeToggle from '@/components/ThemeToggle';
 import { useTheme } from '@/components/ThemeProvider';
 import NotificationBell from '@/components/NotificationBell';
 import UserAvatar from '@/components/UserAvatar';
+import InstallAppButton from '@/components/InstallAppButton';
 
 const mainNavLinks = [
   { name: 'Home', href: '/', icon: House },
@@ -74,15 +75,15 @@ export default function Navbar() {
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         
         {/* ================= 1. Brand Logo ================= */}
-        <Link href="/" className="flex items-center gap-2.5 shrink-0 group">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] text-white shadow-md shadow-blue-500/20 transition group-hover:scale-105">
+        <Link href="/" className="flex items-center gap-2 sm:gap-2.5 shrink-0 group min-w-0">
+          <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] text-white shadow-md shadow-blue-500/20 transition group-hover:scale-105 shrink-0">
             <BriefcaseBusiness className="h-5 w-5" />
           </div>
-          <div className="flex flex-col">
-            <span className={`text-lg font-black tracking-tight leading-none ${isDark ? 'text-white' : 'text-slate-900'}`}>
+          <div className="flex flex-col min-w-0">
+            <span className={`text-base sm:text-lg font-black tracking-tight leading-none truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
               Quick<span className={isDark ? 'text-[#4f9cff]' : 'text-[#0f62c9]'}>Services</span>
             </span>
-            <span className="text-[10px] uppercase tracking-[0.2em] font-bold text-slate-500 mt-1">
+            <span className="hidden sm:block text-[10px] uppercase tracking-[0.2em] font-bold text-slate-500 mt-1">
               Home Support, Faster
             </span>
           </div>
@@ -119,6 +120,9 @@ export default function Navbar() {
 
         {/* ================= 3. Right Action Buttons & Theme Switcher ================= */}
         <div className="hidden lg:flex items-center gap-2.5 shrink-0">
+          {/* PWA Install App Button */}
+          <InstallAppButton variant="header" />
+
           {/* Theme Toggle (Original Light / Dark) */}
           <ThemeToggle />
 
@@ -225,7 +229,9 @@ export default function Navbar() {
         </div>
 
         {/* ================= 4. Mobile / Tablet Header Actions ================= */}
-        <div className="flex items-center gap-2 lg:hidden">
+        <div className="flex items-center gap-1.5 sm:gap-2 lg:hidden shrink-0">
+          <InstallAppButton variant="mobile-icon" />
+          {isAuthenticated && <NotificationBell />}
           <ThemeToggle />
           <button
             onClick={() => setMobileMenuOpen((curr) => !curr)}
@@ -296,6 +302,7 @@ export default function Navbar() {
           </div>
 
           <div className={`mt-4 border-t pt-4 space-y-2 ${isDark ? 'border-white/8' : 'border-slate-100'}`}>
+            <InstallAppButton variant="drawer" onAction={() => setMobileMenuOpen(false)} />
             {isAuthenticated ? (
               <>
                 <div className="mb-2 px-2 flex items-center justify-between text-xs font-medium text-slate-500">
