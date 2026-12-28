@@ -19,7 +19,7 @@ connectDb();
 
 // Middlewares
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 
 // Security Headers
 app.use(helmet({
