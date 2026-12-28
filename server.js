@@ -68,6 +68,7 @@ const geocodeLimiter = rateLimit({
 });
 
 app.use("/user/login", authLimiter);
+app.use("/user/google", authLimiter);
 app.use("/user/register", authLimiter);
 app.use("/providers/register", authLimiter);
 app.use("/user/send-otp", otpLimiter);

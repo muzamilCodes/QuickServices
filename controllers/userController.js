@@ -188,7 +188,7 @@ exports.login = async (req, res) => {
       }
     }
 
-    if (!user) {
+    if (!user || !user.password) {
       return res.status(401).json({ success: false, message: "Invalid credentials. Please check your email/mobile and password." });
     }
 
@@ -281,6 +281,145 @@ exports.login = async (req, res) => {
   } catch (error) {
     console.error(error);
     return res.status(500).json({ success: false, message: "Server error" });
+  }
+};
+
+// ===================== GOOGLE SIGN-IN =====================
+exports.googleLogin = async (req, res) => {
+  try {
+    const clientId = process.env.GOOGLE_CLIENT_ID?.trim();
+    if (!clientId) {
+      return res.status(503).json({
+        success: false,
+        message: "Google Sign-In is not configured on the server yet. Set GOOGLE_CLIENT_ID in Server/.env."
+      });
+    }
+
+    const { credential, role } = req.body || {};
+    if (!credential || typeof credential !== "string") {
+      return res.status(400).json({ success: false, message: "Google ID token is required." });
+    }
+
+    const { OAuth2Client } = require("google-auth-library");
+    const client = new OAuth2Client(clientId);
+
+    let payload;
+    try {
+      const ticket = await client.verifyIdToken({
+        idToken: credential,
+        audience: clientId,
+      });
+      payload = ticket.getPayload();
+    } catch (verifyErr) {
+      console.warn("Google token verification failed:", verifyErr?.message || verifyErr);
+      return res.status(401).json({ success: false, message: "Invalid or expired Google sign-in token." });
+    }
+
+    if (!payload || !payload.email || !payload.sub || payload.email_verified !== true) {
+      return res.status(401).json({ success: false, message: "Google email must be verified to sign in." });
+    }
+
+    const normalizedEmail = payload.email.trim().toLowerCase();
+    const googleId = String(payload.sub);
+    const displayName = (payload.name || normalizedEmail.split("@")[0] || "User").trim();
+    const avatarUrl = typeof payload.picture === "string" ? payload.picture : "";
+
+    let user = await User.findOne({ $or: [{ googleId }, { email: normalizedEmail }] });
+
+    if (user) {
+      if (user.isActive === false) {
+        return res.status(403).json({ success: false, message: "Your account has been deactivated. Please contact support." });
+      }
+      if (!user.googleId) {
+        user.googleId = googleId;
+      }
+      if (!user.isVerified) {
+        user.isVerified = true;
+        user.otp = null;
+        user.otpExpiry = null;
+        user.otpAttempts = 0;
+      }
+      if (!user.profilePic && avatarUrl) {
+        user.profilePic = avatarUrl;
+      }
+      await user.save();
+    } else {
+      user = await User.create({
+        username: displayName,
+        email: normalizedEmail,
+        authProvider: "google",
+        googleId,
+        profilePic: avatarUrl,
+        role: "customer",
+        isVerified: true,
+        isActive: true,
+      });
+    }
+
+    // Match role / pending-provider approval checks from standard login
+    const Provider = require("../models/Provider");
+    const isUserAdmin = Boolean(user.isAdmin === true || user.role === "admin");
+    let effectiveRole = isUserAdmin ? "admin" : (user.role || "customer");
+    let isProviderApproved = true;
+
+    if (!isUserAdmin) {
+      const provider = await Provider.findOne({
+        $or: [{ userId: user._id }, { email: user.email }]
+      });
+
+      if (provider) {
+        if (!provider.userId) {
+          provider.userId = user._id;
+          await provider.save();
+        }
+        if (provider.isApproved === true) {
+          if (user.role !== "provider") {
+            user.role = "provider";
+            await user.save();
+          }
+          effectiveRole = "provider";
+          isProviderApproved = true;
+        } else if (user.role === "provider" || role === "provider") {
+          return res.status(403).json({
+            success: false,
+            isPendingApproval: true,
+            message: "Your Service Provider account is pending Admin approval. You will receive a confirmation email once approved."
+          });
+        }
+      }
+    }
+
+    const token = jwt.sign(
+      { userId: user._id, email: user.email },
+      process.env.SECRET_KEY,
+      { expiresIn: "7d" }
+    );
+
+    res.cookie("token", token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 7 * 24 * 60 * 60 * 1000
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: "Signed in with Google",
+      token,
+      user: {
+        id: user._id,
+        username: user.username,
+        email: user.email,
+        mobile: user.mobile || "",
+        profilePic: user.profilePic,
+        isAdmin: isUserAdmin,
+        role: effectiveRole,
+        isApproved: isProviderApproved
+      }
+    });
+  } catch (error) {
+    console.error("googleLogin error:", error?.message || error);
+    return res.status(500).json({ success: false, message: "Google sign-in failed. Please try again." });
   }
 };
 // ===================== UPDATE PROFILE =====================
