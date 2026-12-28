@@ -138,10 +138,12 @@ export default function AdminBookingsPage() {
   }, [API_URL]);
 
   useEffect(() => {
-    if (isAuthenticated) {
+    if (!isAuthenticated) return;
+    const timer = setTimeout(() => {
       void fetchProviders();
       void fetchBookings();
-    }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [isAuthenticated, fetchBookings, fetchProviders]);
 
   const updateStatus = async (bookingId: string, status: string) => {

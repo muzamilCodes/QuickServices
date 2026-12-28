@@ -6,11 +6,23 @@ import { Trash2, Loader2, Reply, CheckCircle2 } from 'lucide-react';
 import { useAuthStore } from '@/store/authStore';
 import { getApiBaseUrl } from '@/lib/apiBase';
 
+interface ContactItem {
+  _id: string;
+  name: string;
+  topic: string;
+  email: string;
+  phone: string;
+  message: string;
+  status?: string;
+  adminNote?: string;
+  createdAt: string;
+}
+
 export default function AdminContactsPage() {
   const router = useRouter();
   const { isAuthenticated, isLoading } = useAuthStore();
   const [loading, setLoading] = useState(true);
-  const [contacts, setContacts] = useState<any[]>([]);
+  const [contacts, setContacts] = useState<ContactItem[]>([]);
   const [message, setMessage] = useState('');
 
   // Reply state
@@ -92,8 +104,15 @@ export default function AdminContactsPage() {
   };
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) router.push('/login');
-    if (isAuthenticated) void fetchContacts();
+    if (!isLoading && !isAuthenticated) {
+      router.push('/login');
+      return;
+    }
+    if (!isAuthenticated) return;
+    const timer = setTimeout(() => {
+      void fetchContacts();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [isAuthenticated, isLoading, fetchContacts, router]);
 
   if (loading) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;

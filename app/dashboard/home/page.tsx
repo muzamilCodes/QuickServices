@@ -125,7 +125,11 @@ export default function DashboardHomePage() {
   }, [isAuthenticated, isLoading, router]);
 
   useEffect(() => {
-    if (isAuthenticated) void fetchDashboardData();
+    if (!isAuthenticated) return;
+    const timer = setTimeout(() => {
+      void fetchDashboardData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [isAuthenticated, fetchDashboardData]);
 
   const activeBookings = bookings.filter((b) => ACTIVE_STATUSES.includes(b.status));
@@ -433,7 +437,7 @@ export default function DashboardHomePage() {
               </div>
               <h3 className="text-base font-extrabold text-slate-900">No active booking right now</h3>
               <p className="text-xs text-slate-500 max-w-sm leading-relaxed">
-                Book a service and your provider's live tracking will show up here.
+                Book a service and your provider&apos;s live tracking will show up here.
               </p>
               <button
                 onClick={() => router.push('/booking')}

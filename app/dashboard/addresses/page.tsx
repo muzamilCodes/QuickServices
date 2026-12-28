@@ -71,10 +71,13 @@ export default function AddressesPage() {
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
       router.push('/login');
+      return;
     }
-    if (isAuthenticated) {
+    if (!isAuthenticated) return;
+    const timer = setTimeout(() => {
       void fetchAddresses();
-    }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [isAuthenticated, authLoading, fetchAddresses, router]);
 
   const openAddModal = () => {

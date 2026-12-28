@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -20,6 +20,8 @@ import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/authStore";
 import { getApiBaseUrl } from "@/lib/apiBase";
 
+const emptySubscribe = () => () => {};
+
 function LoginForm() {
   const router = useRouter();
   const checkAuth = useAuthStore((state) => state.checkAuth);
@@ -28,7 +30,7 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [loginRole, setLoginRole] = useState<"customer" | "provider">("customer");
   const [pendingNotice, setPendingNotice] = useState<string | null>(null);
-  const [hydrated, setHydrated] = useState(false);
+  const hydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   const [formData, setFormData] = useState({
     email: "",
@@ -36,17 +38,18 @@ function LoginForm() {
   });
 
   useEffect(() => {
-
-    if (new URLSearchParams(window.location.search).get("pending") === "pro") {
-      setLoginRole("provider");
-      setPendingNotice(
-        "Your Service Provider registration has been submitted successfully! Your profile is queued for Admin review. Once approved, you will receive a confirmation email and can log in here to access your Provider Dashboard."
-      );
-    }
-    if (new URLSearchParams(window.location.search).get("session") === "expired") {
-      setPendingNotice("Your session has expired. Please log in again to continue.");
-    }
-    setHydrated(true);
+    const params = new URLSearchParams(window.location.search);
+    const timer = setTimeout(() => {
+      if (params.get("pending") === "pro") {
+        setLoginRole("provider");
+        setPendingNotice(
+          "Your Service Provider registration has been submitted successfully! Your profile is queued for Admin review. Once approved, you will receive a confirmation email and can log in here to access your Provider Dashboard."
+        );
+      } else if (params.get("session") === "expired") {
+        setPendingNotice("Your session has expired. Please log in again to continue.");
+      }
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {

@@ -64,8 +64,15 @@ export default function ReviewsPage() {
   }, [API]);
 
   useEffect(() => {
-    if (!authLoading && !isAuthenticated) router.push('/login');
-    if (isAuthenticated) void fetchBookings();
+    if (!authLoading && !isAuthenticated) {
+      router.push('/login');
+      return;
+    }
+    if (!isAuthenticated) return;
+    const timer = setTimeout(() => {
+      void fetchBookings();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [isAuthenticated, authLoading, fetchBookings, router]);
 
   const completedBookings = bookings.filter((b) => b.status === 'completed');

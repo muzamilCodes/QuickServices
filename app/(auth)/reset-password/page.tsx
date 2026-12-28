@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Lock, Eye, EyeOff, Loader2, AlertCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import { getApiBaseUrl } from "@/lib/apiBase";
+
+const emptySubscribe = () => () => {};
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -15,16 +17,18 @@ export default function ResetPasswordPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   useEffect(() => {
-    setMounted(true);
     const storedEmail = localStorage.getItem("resetEmail") || "";
-    setEmail(storedEmail);
+    const timer = setTimeout(() => {
+      setEmail(storedEmail);
+    }, 0);
     if (!storedEmail) {
       toast.error("Session expired. Please request OTP again.");
       router.push("/forgot-password");
     }
+    return () => clearTimeout(timer);
   }, [router]);
 
   const handleSubmit = async (e: React.FormEvent) => {

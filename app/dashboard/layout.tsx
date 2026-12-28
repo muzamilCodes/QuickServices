@@ -79,7 +79,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       .then((r) => r.json())
       .then((d) => {
         if (d.success && Array.isArray(d.notifications)) {
-          const unread = typeof d.unreadCount === 'number' ? d.unreadCount : d.notifications.filter((n: any) => !n.read && !n.isRead).length;
+          const unread = typeof d.unreadCount === 'number' ? d.unreadCount : d.notifications.filter((n: { read?: boolean; isRead?: boolean }) => !n.read && !n.isRead).length;
           setNotifCount(unread > 0 ? unread : 0);
         }
       })

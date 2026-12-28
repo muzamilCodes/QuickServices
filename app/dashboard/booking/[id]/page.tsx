@@ -56,7 +56,8 @@ interface BookingDetail {
     fullAddress?: string; 
     city?: string; 
     pincode?: string; 
-    landmark?: string; 
+    landmark?: string;
+    location?: { lat?: number; lng?: number };
   };
   status: 'pending' | 'accepted' | 'in-progress' | 'completed' | 'cancelled' | string;
   description?: string;
@@ -127,9 +128,11 @@ export default function BookingDetailPage() {
       router.push('/login');
       return;
     }
-    if (isAuthenticated) {
-      fetchBooking();
-    }
+    if (!isAuthenticated) return;
+    const timer = setTimeout(() => {
+      void fetchBooking();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [isAuthenticated, authLoading, fetchBooking, router]);
 
   // Polling for live status updates every 15 seconds
@@ -356,11 +359,11 @@ export default function BookingDetailPage() {
             !isNaN(booking.customerLiveLocation.lng)
               ? booking.customerLiveLocation
               : (booking.address &&
-                 typeof (booking.address as any).location?.lat === 'number' &&
-                 !isNaN((booking.address as any).location.lat) &&
-                 typeof (booking.address as any).location?.lng === 'number' &&
-                 !isNaN((booking.address as any).location.lng)
-                  ? { lat: (booking.address as any).location.lat, lng: (booking.address as any).location.lng }
+                 typeof booking.address.location?.lat === 'number' &&
+                 !isNaN(booking.address.location.lat) &&
+                 typeof booking.address.location?.lng === 'number' &&
+                 !isNaN(booking.address.location.lng)
+                  ? { lat: booking.address.location.lat, lng: booking.address.location.lng }
                   : null)
           }
           onStatusChange={(newStatus) => {

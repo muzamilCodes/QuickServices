@@ -47,9 +47,14 @@ export default function NotificationBell() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      void fetchNotifications();
+      const timer = setTimeout(() => {
+        void fetchNotifications();
+      }, 0);
       const interval = setInterval(fetchNotifications, 15000); // refresh every 15s
-      return () => clearInterval(interval);
+      return () => {
+        clearTimeout(timer);
+        clearInterval(interval);
+      };
     }
   }, [fetchNotifications, isAuthenticated]);
 

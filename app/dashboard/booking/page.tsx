@@ -40,6 +40,30 @@ const CustomerLocationPicker = dynamic(() => import('@/components/CustomerLocati
 });
 const WhatsAppShareModal = dynamic(() => import('@/components/WhatsAppShareModal'), { ssr: false });
 
+interface ServiceDetailsData {
+  id?: string;
+  _id?: string;
+  name?: string;
+  icon?: string;
+  category?: string;
+  description?: string;
+  details?: string[];
+  rating?: number;
+  basePrice?: number;
+  numericPrice?: number;
+  priceUnit?: string;
+  pricingUnit?: string;
+  hourlyRate?: number;
+  minDurationHours?: number;
+  additionalTimeBilling?: string;
+  visitingCharges?: number;
+  materialCharges?: number;
+}
+
+interface AnalyticsWindow extends Window {
+  gtag?: (command: string, eventName: string, params: Record<string, string | number>) => void;
+}
+
 function BookingPageContent() {
   const router = useRouter();
   // Resolved from the URL in an effect instead of useSearchParams(): on this route the
@@ -47,14 +71,18 @@ function BookingPageContent() {
   const [serviceIdParam, setServiceIdParam] = useState('');
 
   useEffect(() => {
-    setServiceIdParam(new URLSearchParams(window.location.search).get('service') || 'plumber');
+    const param = new URLSearchParams(window.location.search).get('service') || 'plumber';
+    const timer = setTimeout(() => {
+      setServiceIdParam(param);
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const { user, isAuthenticated, isLoading: authLoading } = useAuthStore();
   const formRef = useRef<HTMLFormElement>(null);
 
   // Core Service & Provider State
-  const [serviceData, setServiceData] = useState<any>(null);
+  const [serviceData, setServiceData] = useState<ServiceDetailsData | null>(null);
   const [providerData, setProviderData] = useState<ProviderDetails | null>(null);
   const [availabilityData, setAvailabilityData] = useState<AvailabilityInfo | null>(null);
   const [fetchingDetails, setFetchingDetails] = useState<boolean>(true);
@@ -100,10 +128,12 @@ function BookingPageContent() {
 
   // Prefill user details when authenticated
   useEffect(() => {
-    if (user) {
+    if (!user) return;
+    const timer = setTimeout(() => {
       if (!customerName && user.username) setCustomerName(user.username);
       if (!customerPhone && user.mobile) setCustomerPhone(user.mobile);
-    }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [user, customerName, customerPhone]);
 
   // Auth Guard
@@ -129,7 +159,7 @@ function BookingPageContent() {
 
         // Pick first available slot if current slot unavailable
         if (data.availability?.availableSlots) {
-          const firstOpen = data.availability.availableSlots.find((s: any) => s.available);
+          const firstOpen = data.availability.availableSlots.find((s: { available?: boolean; time: string }) => s.available);
           if (firstOpen) {
             setSelectedSlot(firstOpen.time);
           }
@@ -141,7 +171,7 @@ function BookingPageContent() {
       } else {
         setFetchError(data.message || 'Service or provider information could not be retrieved.');
       }
-    } catch (err: any) {
+    } catch {
       setFetchError('Unable to connect to service backend. Please try again.');
     } finally {
       setFetchingDetails(false);
@@ -150,7 +180,10 @@ function BookingPageContent() {
 
   useEffect(() => {
     if (!serviceIdParam) return;
-    void fetchServiceDetails(selectedDate);
+    const timer = setTimeout(() => {
+      void fetchServiceDetails(selectedDate);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [serviceIdParam, selectedDate]);
 
   // Check Loyalty discount
@@ -168,7 +201,7 @@ function BookingPageContent() {
         const cData = await couponRes.json();
 
         if (bData.success && bData.bookings) {
-          const completed = bData.bookings.filter((b: any) => b.status === 'completed').length;
+          const completed = bData.bookings.filter((b: { status?: string }) => b.status === 'completed').length;
           setBookingCount(completed);
         }
 
@@ -274,7 +307,7 @@ function BookingPageContent() {
       } else {
         setErrorMessage(data.message || 'Unable to place booking request. Please try another time slot.');
       }
-    } catch (err: any) {
+    } catch {
       setErrorMessage('Booking network request failed. Please verify your connection.');
     } finally {
       setSubmitting(false);
@@ -305,8 +338,8 @@ function BookingPageContent() {
       const data = await res.json();
       if (data.success) {
         // Booking-conversion tracking (GA4) — fired only on a verified, confirmed booking
-        if (typeof window !== 'undefined' && typeof (window as any).gtag === 'function') {
-          (window as any).gtag('event', 'booking_confirmed', {
+        if (typeof window !== 'undefined' && typeof (window as AnalyticsWindow).gtag === 'function') {
+          (window as AnalyticsWindow).gtag?.('event', 'booking_confirmed', {
             service_id: serviceData?.id || serviceIdParam || 'unknown',
             service_name: serviceData?.name || 'Home Service',
             value: data.booking?.amount || serviceData?.numericPrice || 0,

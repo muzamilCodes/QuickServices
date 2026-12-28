@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { 
@@ -21,12 +21,14 @@ import {
 import toast from "react-hot-toast";
 import { getApiBaseUrl } from "@/lib/apiBase";
 
+const emptySubscribe = () => () => {};
+
 export default function RegisterPage() {
   const router = useRouter();
   const [accountType, setAccountType] = useState<"customer" | "provider">("customer");
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
+  const hydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [formData, setFormData] = useState({
     username: "",
     email: "",
@@ -34,9 +36,8 @@ export default function RegisterPage() {
     password: "",
   });
 
-  // Prefetch OTP page and ensure hydration
+  // Prefetch OTP page
   useEffect(() => {
-    setHydrated(true);
     router.prefetch("/otp");
   }, [router]);
 

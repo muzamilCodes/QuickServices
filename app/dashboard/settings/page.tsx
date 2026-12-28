@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Settings,
@@ -23,13 +23,15 @@ import { useAuthStore } from '@/store/authStore';
 import { getApiBaseUrl } from '@/lib/apiBase';
 import UserAvatar from '@/components/UserAvatar';
 
+const emptySubscribe = () => () => {};
+
 export default function SettingsPage() {
   const router = useRouter();
   const API = getApiBaseUrl();
   const { user, isAuthenticated, isLoading: authLoading, logout } = useAuthStore();
 
   // Without this, clicking before hydration fires a native GET submit and wipes form state
-  const [hydrated, setHydrated] = useState(false);
+  const hydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
 
   // Profile Edit State
   const [username, setUsername] = useState(user?.username || 'War Muzamil');
@@ -88,18 +90,21 @@ export default function SettingsPage() {
   }, [API]);
 
   useEffect(() => {
-    if (!authLoading && !isAuthenticated) router.push('/login');
-    if (isAuthenticated) {
+    if (!authLoading && !isAuthenticated) {
+      router.push('/login');
+      return;
+    }
+    if (!isAuthenticated) return;
+    const timer = setTimeout(() => {
       if (user) {
         setUsername(user.username || 'War Muzamil');
         setMobile(user.mobile || '');
         setEmail(user.email || '');
       }
       void fetchProfileAndDeletion();
-    }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [isAuthenticated, authLoading, user, fetchProfileAndDeletion, router]);
-
-  useEffect(() => setHydrated(true), []);
 
   const isAdmin = Boolean(user?.isAdmin || user?.role === 'admin');
   const isProvider = user?.role === 'provider';

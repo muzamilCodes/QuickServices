@@ -1,11 +1,25 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Mail, AlertCircle, RefreshCw, CheckCircle } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAuthStore } from "@/store/authStore";
 import { getApiBaseUrl } from "@/lib/apiBase";
+
+const emptySubscribe = () => () => {};
+
+interface VerifyOtpUser {
+  _id?: string;
+  id?: string;
+  username: string;
+  email: string;
+  mobile: string;
+  profilePic?: string;
+  isAdmin: boolean;
+  role?: "customer" | "provider" | "admin";
+  isVerified?: boolean;
+}
 
 export default function OTPPage() {
   const router = useRouter();
@@ -14,7 +28,7 @@ export default function OTPPage() {
   const [resending, setResending] = useState(false);
   const checkAuth = useAuthStore((state) => state.checkAuth);
   const [email, setEmail] = useState("");
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [countdown, setCountdown] = useState(30);
 
   useEffect(() => {
@@ -26,7 +40,6 @@ export default function OTPPage() {
   }, [countdown]);
 
   useEffect(() => {
-    setMounted(true);
     let resolvedEmail = "";
     if (typeof window !== "undefined") {
       const searchParams = new URLSearchParams(window.location.search);
@@ -35,7 +48,9 @@ export default function OTPPage() {
         localStorage.setItem("verifyEmail", resolvedEmail);
       }
     }
-    setEmail(resolvedEmail);
+    const timer = setTimeout(() => {
+      setEmail(resolvedEmail);
+    }, 0);
     if (!resolvedEmail) {
       toast.error("Session expired. Please register or log in again.");
       router.push("/login");
@@ -45,6 +60,7 @@ export default function OTPPage() {
       router.prefetch("/dashboard/provider");
       router.prefetch("/admin");
     }
+    return () => clearTimeout(timer);
   }, [router]);
 
   const handleVerify = async () => {
@@ -61,7 +77,7 @@ export default function OTPPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), otp: cleanOtp }),
       });
-      let data: { success?: boolean; message?: string; token?: string; user?: any } | null = null;
+      let data: { success?: boolean; message?: string; token?: string; user?: VerifyOtpUser } | null = null;
       try {
         data = await res.json();
       } catch {

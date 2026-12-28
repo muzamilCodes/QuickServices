@@ -77,7 +77,11 @@ function ContactPageInner() {
 
   useEffect(() => {
     const topic = new URLSearchParams(window.location.search).get('topic');
-    if (topic) setForm((f) => ({ ...f, topic }));
+    if (!topic) return;
+    const timer = setTimeout(() => {
+      setForm((f) => ({ ...f, topic }));
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const handleSubmit = async (event: React.FormEvent) => {

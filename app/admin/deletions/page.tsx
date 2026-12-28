@@ -76,7 +76,11 @@ export default function AdminDeletionsPage() {
   }, [isAuthenticated, isLoading, router]);
 
   useEffect(() => {
-    if (isAuthenticated) void fetchRequests();
+    if (!isAuthenticated) return;
+    const timer = setTimeout(() => {
+      void fetchRequests();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchRequests, isAuthenticated]);
 
   const openAction = (request: DeletionRequest, kind: 'approve' | 'reject') => {

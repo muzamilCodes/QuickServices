@@ -207,9 +207,10 @@ export default function ProviderRegisterPage() {
         setErrorMsg(data.message || 'Registration failed. Please try again.');
         toast.error(data.message || 'Registration failed');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      setErrorMsg(err.message || 'Network error connecting to backend.');
+      const message = err instanceof Error ? err.message : 'Network error connecting to backend.';
+      setErrorMsg(message);
       toast.error(`Network error. Cannot reach the server at ${getApiBaseUrl()}.`);
     } finally {
       setLoading(false);

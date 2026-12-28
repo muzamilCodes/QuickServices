@@ -40,8 +40,15 @@ export default function AdminComplaintsPage() {
   }, []);
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) router.push('/login');
-    if (isAuthenticated) fetchComplaints();
+    if (!isLoading && !isAuthenticated) {
+      router.push('/login');
+      return;
+    }
+    if (!isAuthenticated) return;
+    const timer = setTimeout(() => {
+      void fetchComplaints();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [isAuthenticated, isLoading, fetchComplaints, router]);
 
   const updateStatus = async (bookingId: string, status: string) => {

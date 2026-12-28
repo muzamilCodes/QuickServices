@@ -41,6 +41,15 @@ import { servicesById, allServices } from '@/lib/services';
 import AccountDeletionSection from '@/components/AccountDeletionSection';
 import UserAvatar from '@/components/UserAvatar';
 
+type PricingUnit = 'per_hour' | 'per_visit' | 'per_day' | 'per_job';
+type AdditionalTimeBilling = '30 minutes' | '1 hour';
+
+const isPricingUnit = (val?: string): val is PricingUnit =>
+  val === 'per_hour' || val === 'per_visit' || val === 'per_day' || val === 'per_job';
+
+const isAdditionalTimeBilling = (val?: string): val is AdditionalTimeBilling =>
+  val === '30 minutes' || val === '1 hour';
+
 interface CustomService {
   name: string;
   category?: string;
@@ -341,7 +350,10 @@ export default function ProviderDashboardPage() {
         router.push('/dashboard');
         return;
       }
-      void fetchProviderData();
+      const timer = setTimeout(() => {
+        void fetchProviderData();
+      }, 0);
+      return () => clearTimeout(timer);
     }
   }, [authLoading, fetchProviderData, isAuthenticated, router, user]);
 
@@ -562,10 +574,10 @@ export default function ProviderDashboardPage() {
       name: service.name || '',
       category: service.category || 'General Maintenance',
       image: service.image || 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80',
-      pricingUnit: (service.pricingUnit as any) || (isHourly ? 'per_hour' : 'per_visit'),
+      pricingUnit: isPricingUnit(service.pricingUnit) ? service.pricingUnit : (isHourly ? 'per_hour' : 'per_visit'),
       hourlyRate: service.hourlyRate || (isHourly ? service.price : 300),
       minDurationHours: service.minDurationHours || 1,
-      additionalTimeBilling: (service.additionalTimeBilling as any) || '1 hour',
+      additionalTimeBilling: isAdditionalTimeBilling(service.additionalTimeBilling) ? service.additionalTimeBilling : '1 hour',
       visitingCharges: service.visitingCharges || 0,
       materialCharges: service.materialCharges || 0,
       basePrice: service.price || 499,
@@ -1315,18 +1327,18 @@ export default function ProviderDashboardPage() {
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {[
+                    {([
                       { id: 'per_hour', label: 'Per Hour', icon: '⏱️', desc: 'Hourly labor rate' },
                       { id: 'per_visit', label: 'Per Visit', icon: '🚪', desc: 'Flat per visit' },
                       { id: 'per_day', label: 'Per Day', icon: '📅', desc: 'Full day rate' },
                       { id: 'per_job', label: 'Per Job', icon: '🛠️', desc: 'Fixed lump sum' },
-                    ].map((unit) => {
+                    ] as const).map((unit) => {
                       const isSelected = newService.pricingUnit === unit.id;
                       return (
                         <button
                           key={unit.id}
                           type="button"
-                          onClick={() => setNewService({ ...newService, pricingUnit: unit.id as any })}
+                          onClick={() => setNewService({ ...newService, pricingUnit: unit.id })}
                           className={`rounded-2xl p-3 text-left border transition relative flex flex-col justify-between ${
                             isSelected
                               ? 'border-orange-500 bg-orange-50/70 text-orange-950 shadow-sm ring-2 ring-orange-400/40'
@@ -1405,7 +1417,7 @@ export default function ProviderDashboardPage() {
                         </label>
                         <select
                           value={newService.additionalTimeBilling}
-                          onChange={(e) => setNewService({ ...newService, additionalTimeBilling: e.target.value as any })}
+                          onChange={(e) => setNewService({ ...newService, additionalTimeBilling: e.target.value as AdditionalTimeBilling })}
                           className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-orange-500 focus:outline-none"
                         >
                           <option value="30 minutes">Every 30 minutes</option>
@@ -2139,18 +2151,18 @@ export default function ProviderDashboardPage() {
                   Pricing Unit
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  {[
+                  {([
                     { id: 'per_hour', label: 'Per Hour', icon: '⏱️' },
                     { id: 'per_visit', label: 'Per Visit', icon: '🚪' },
                     { id: 'per_day', label: 'Per Day', icon: '📅' },
                     { id: 'per_job', label: 'Per Job', icon: '🛠️' },
-                  ].map((unit) => {
+                  ] as const).map((unit) => {
                     const isSelected = editServiceForm.pricingUnit === unit.id;
                     return (
                       <button
                         key={unit.id}
                         type="button"
-                        onClick={() => setEditServiceForm({ ...editServiceForm, pricingUnit: unit.id as any })}
+                        onClick={() => setEditServiceForm({ ...editServiceForm, pricingUnit: unit.id })}
                         className={`rounded-2xl p-2.5 text-left border transition flex items-center gap-2 ${
                           isSelected
                             ? 'border-blue-600 bg-blue-50/70 text-blue-950 font-bold ring-2 ring-blue-400/40'

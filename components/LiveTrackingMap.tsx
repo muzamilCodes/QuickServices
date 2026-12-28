@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import type { Map as LeafletMap, Marker as LeafletMarker, Polyline as LeafletPolyline } from 'leaflet';
 import { io, Socket } from 'socket.io-client';
 import {
   Navigation,
@@ -41,14 +42,14 @@ interface LiveTrackingMapProps {
 }
 
 // Haversine formula
-function isValidCoord(loc: any): loc is LatLng {
-  return Boolean(
-    loc &&
-    typeof loc === 'object' &&
-    typeof loc.lat === 'number' &&
-    !isNaN(loc.lat) &&
-    typeof loc.lng === 'number' &&
-    !isNaN(loc.lng)
+function isValidCoord(loc: unknown): loc is LatLng {
+  if (!loc || typeof loc !== 'object') return false;
+  const candidate = loc as { lat?: unknown; lng?: unknown };
+  return (
+    typeof candidate.lat === 'number' &&
+    !isNaN(candidate.lat) &&
+    typeof candidate.lng === 'number' &&
+    !isNaN(candidate.lng)
   );
 }
 
@@ -91,10 +92,10 @@ export default function LiveTrackingMap({
 }: LiveTrackingMapProps) {
   const API_URL = getApiBaseUrl();
   const mapContainerRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<any>(null);
-  const providerMarkerRef = useRef<any>(null);
-  const customerMarkerRef = useRef<any>(null);
-  const polylineRef = useRef<any>(null);
+  const mapInstanceRef = useRef<LeafletMap | null>(null);
+  const providerMarkerRef = useRef<LeafletMarker | null>(null);
+  const customerMarkerRef = useRef<LeafletMarker | null>(null);
+  const polylineRef = useRef<LeafletPolyline | null>(null);
   const socketRef = useRef<Socket | null>(null);
   const watchIdRef = useRef<number | null>(null);
 
@@ -119,11 +120,13 @@ export default function LiveTrackingMap({
 
 
   useEffect(() => {
-    if (isValidCoord(providerLoc) && isValidCoord(customerLoc)) {
-      const d = calculateDistanceKm(providerLoc.lat, providerLoc.lng, customerLoc.lat, customerLoc.lng);
+    if (!isValidCoord(providerLoc) || !isValidCoord(customerLoc)) return;
+    const d = calculateDistanceKm(providerLoc.lat, providerLoc.lng, customerLoc.lat, customerLoc.lng);
+    const timer = setTimeout(() => {
       setDistanceKm(d);
       setEta(calculateETA(d));
-    }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [providerLoc, customerLoc]);
 
   useEffect(() => {
@@ -252,9 +255,11 @@ export default function LiveTrackingMap({
 
   // 2. Connect Socket.IO for Real-time location events
   useEffect(() => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
     const socket = io(API_URL, {
       transports: ['websocket', 'polling'],
-      withCredentials: true
+      withCredentials: true,
+      auth: token ? { token } : undefined,
     });
 
     socketRef.current = socket;

@@ -48,7 +48,10 @@ export default function AccountDeletionSection() {
   }, [API_URL]);
 
   useEffect(() => {
-    void loadStatus();
+    const timer = setTimeout(() => {
+      void loadStatus();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadStatus]);
 
   const submitRequest = async () => {

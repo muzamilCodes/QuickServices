@@ -59,6 +59,23 @@ interface UserRow {
   createdAt?: string;
 }
 
+interface ContactRow {
+  _id: string;
+  name: string;
+  topic: string;
+  email: string;
+  phone: string;
+  message: string;
+  createdAt: string;
+}
+
+interface AnalyticsData {
+  todayBookings?: number;
+  totalRevenue?: number;
+  monthlyBookings?: number;
+  cancellationRate?: number | null;
+}
+
 const API_URL = getApiBaseUrl();
 
 const statCards = [
@@ -82,8 +99,8 @@ export default function AdminPage() {
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [users, setUsers] = useState<UserRow[]>([]);
-  const [contacts, setContacts] = useState<any[]>([]);
-  const [analytics, setAnalytics] = useState<any>(null);
+  const [contacts, setContacts] = useState<ContactRow[]>([]);
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
 
   const getHeaders = () => ({
     Authorization: `Bearer ${localStorage.getItem('token')}`,
@@ -119,8 +136,8 @@ export default function AdminPage() {
       const bookingsData = (await bookingsRes.json()) as { success?: boolean; bookings?: Booking[] };
       const providersData = (await providersRes.json()) as { success?: boolean; providers?: Provider[] };
       const usersData = (await usersRes.json()) as { success?: boolean; data?: UserRow[] };
-      const contactsData = (await contactsRes.json()) as { success?: boolean; contacts?: any[] };
-      const analyticsData = (await analyticsRes.json()) as { success?: boolean; analytics?: any };
+      const contactsData = (await contactsRes.json()) as { success?: boolean; contacts?: ContactRow[] };
+      const analyticsData = (await analyticsRes.json()) as { success?: boolean; analytics?: AnalyticsData };
 
       if (dashboardData.success && dashboardData.stats) setStats(dashboardData.stats);
       if (bookingsData.success && bookingsData.bookings) setBookings(bookingsData.bookings);

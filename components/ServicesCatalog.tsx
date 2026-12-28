@@ -97,7 +97,32 @@ export default function ServicesCatalog({
         }
         const data = await res.json();
         if (data.success && Array.isArray(data.services) && data.services.length > 0) {
-          const mapped: Service[] = data.services.map((s: any) => {
+          interface ApiServiceItem {
+            id?: string;
+            _id?: string;
+            name: string;
+            icon?: string;
+            description?: string;
+            details?: string[];
+            basePrice?: number;
+            price?: number;
+            priceUnit?: string;
+            pricingUnit?: string;
+            hourlyRate?: number;
+            minDurationHours?: number;
+            additionalTimeBilling?: string;
+            visitingCharges?: number;
+            materialCharges?: number;
+            estimatedLabourCost?: number;
+            totalEstimatedPrice?: number;
+            rating?: number;
+            reviewsCount?: number;
+            category?: string;
+            image?: string;
+            isProviderSubmitted?: boolean;
+            submittedBy?: string;
+          }
+          const mapped: Service[] = data.services.map((s: ApiServiceItem) => {
             const staticMatch = allServices.find(
               as => as.id === s.id || as.name.toLowerCase() === s.name.toLowerCase()
             );

@@ -131,7 +131,11 @@ export default function AdminOffersPage() {
   };
 
   useEffect(() => {
-    if (isAuthenticated) fetchOffers();
+    if (!isAuthenticated) return;
+    const timer = setTimeout(() => {
+      void fetchOffers();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [isAuthenticated, fetchOffers]);
 
   if (loading) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;

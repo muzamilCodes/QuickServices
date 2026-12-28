@@ -121,7 +121,11 @@ export default function AdminProvidersPage() {
   };
 
   useEffect(() => {
-    if (isAuthenticated) fetchProviders();
+    if (!isAuthenticated) return;
+    const timer = setTimeout(() => {
+      void fetchProviders();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [isAuthenticated, fetchProviders]);
 
   const pendingCount = providers.filter(p => !p.isApproved).length;

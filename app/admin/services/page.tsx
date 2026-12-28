@@ -106,10 +106,12 @@ export default function AdminServicesPage() {
   }, []);
 
   useEffect(() => {
-    if (isAuthenticated) {
-      fetchServices();
-      fetchSubmissions();
-    }
+    if (!isAuthenticated) return;
+    const timer = setTimeout(() => {
+      void fetchServices();
+      void fetchSubmissions();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [isAuthenticated, fetchServices, fetchSubmissions]);
 
   // ===================== CATALOG CRUD =====================
@@ -361,7 +363,7 @@ export default function AdminServicesPage() {
                                 <span>·</span>
                                 <span>{sub.category}</span>
                                 <span>·</span>
-                                <span>Submitted by: <strong>{sub.providerName}</strong> ({sub.providerEmail || (sub.providerId as any)?.phone || 'Verified Pro'})</span>
+                                <span>Submitted by: <strong>{sub.providerName}</strong> ({sub.providerEmail || sub.providerId?.phone || 'Verified Pro'})</span>
                               </div>
                             </div>
                           </div>

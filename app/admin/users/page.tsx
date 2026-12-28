@@ -170,7 +170,11 @@ setUsers((prev) => (prev || []).map(u => u._id === userId ? {...u, isActive: !is
   };
 
   useEffect(() => {
-    if (isAuthenticated) fetchUsers();
+    if (!isAuthenticated) return;
+    const timer = setTimeout(() => {
+      void fetchUsers();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [isAuthenticated, fetchUsers]);
 
   if (loading) return <div className="flex min-h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;

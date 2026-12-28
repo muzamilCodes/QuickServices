@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import type { DragEndEvent, LeafletMouseEvent, Map as LeafletMap, Marker as LeafletMarker } from 'leaflet';
 import { 
   MapPin, 
   LocateFixed, 
@@ -36,8 +37,8 @@ export default function CustomerLocationPicker({
 }: CustomerLocationPickerProps) {
   const API_URL = getApiBaseUrl();
   const mapContainerRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<any>(null);
-  const markerRef = useRef<any>(null);
+  const mapInstanceRef = useRef<LeafletMap | null>(null);
+  const markerRef = useRef<LeafletMarker | null>(null);
 
   const [detecting, setDetecting] = useState(false);
   const [geocoding, setGeocoding] = useState(false);
@@ -220,14 +221,14 @@ export default function CustomerLocationPicker({
 
       marker.bindPopup('<b>Your Service Address</b><br/>Drag this marker or click the map to refine your location.').openPopup();
 
-      marker.on('dragend', (e: any) => {
+      marker.on('dragend', (e: DragEndEvent) => {
         const newPos = e.target.getLatLng();
         const lat = Number(newPos.lat.toFixed(6));
         const lng = Number(newPos.lng.toFixed(6));
         void reverseGeocodeRef.current(lat, lng);
       });
 
-      map.on('click', (e: any) => {
+      map.on('click', (e: LeafletMouseEvent) => {
         if (disabledRef.current) return;
         const lat = Number(e.latlng.lat.toFixed(6));
         const lng = Number(e.latlng.lng.toFixed(6));

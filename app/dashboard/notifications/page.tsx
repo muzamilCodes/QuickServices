@@ -54,8 +54,15 @@ export default function NotificationsPage() {
   }, [API]);
 
   useEffect(() => {
-    if (!authLoading && !isAuthenticated) router.push('/login');
-    if (isAuthenticated) void fetchNotifications();
+    if (!authLoading && !isAuthenticated) {
+      router.push('/login');
+      return;
+    }
+    if (!isAuthenticated) return;
+    const timer = setTimeout(() => {
+      void fetchNotifications();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [isAuthenticated, authLoading, fetchNotifications, router]);
 
   const markAsRead = async (id: string) => {
