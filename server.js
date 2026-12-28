@@ -1,7 +1,7 @@
-process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
 const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
+const jwt = require("jsonwebtoken");
 require("dotenv").config();
 
 const http = require("http");
@@ -9,6 +9,7 @@ const { Server } = require("socket.io");
 const connectDb = require("./config/connectDb");
 
 const app = express();
+app.disable("x-powered-by");
 const server = http.createServer(app);
 // 4100 (not 4000) because another local app routinely occupies 3000/4000 on dev machines
 const port = process.env.PORT || 4100;
@@ -39,13 +40,47 @@ app.use(generalLimiter);
 // Stricter rate limiter for auth / brute-force protection
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 60,
+  max: 30,
   standardHeaders: true,
   legacyHeaders: false,
   message: { success: false, message: 'Too many attempts. Please try again after 15 minutes.' }
 });
+const otpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many OTP requests. Please try again after 15 minutes.' }
+});
+const contactLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many submissions. Please try again later.' }
+});
+const geocodeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many location requests. Please try again later.' }
+});
+
 app.use("/user/login", authLimiter);
 app.use("/user/register", authLimiter);
+app.use("/providers/register", authLimiter);
+app.use("/user/send-otp", otpLimiter);
+app.use("/user/verify-otp", otpLimiter);
+app.use("/user/resend-otp", otpLimiter);
+app.use("/user/forgot-password", otpLimiter);
+app.use("/user/forgot-pass", otpLimiter);
+app.use("/user/verify-reset-otp", otpLimiter);
+app.use("/user/reset-password", otpLimiter);
+app.use("/user/confirm-email-change", otpLimiter);
+app.use("/bookings/verify-otp", otpLimiter);
+app.use("/public/contact", contactLimiter);
+app.use("/public/reverse-geocode", geocodeLimiter);
 
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ extended: true, limit: "50mb" }));
@@ -95,7 +130,7 @@ console.log("Allowed origins:", allowedOrigins);
 const isOriginAllowed = (origin) => {
   if (!origin) return true;
   if (allowedOrigins.includes(origin)) return true;
-  if (/\.vercel\.app$/.test(origin)) return true;
+  if (/^https:\/\/quick-services(-[a-z0-9-]+)?\.vercel\.app$/.test(origin)) return true;
   if (/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)) return true;
   return false;
 };
@@ -156,34 +191,111 @@ app.use((req, res, next) => {
   next();
 });
 
+// Parse cookies from a raw Cookie header string for Socket.IO auth
+const parseCookies = (cookieHeader = "") => {
+  const cookies = {};
+  cookieHeader.split(";").forEach((part) => {
+    const idx = part.indexOf("=");
+    if (idx === -1) return;
+    const key = part.slice(0, idx).trim();
+    const val = decodeURIComponent(part.slice(idx + 1).trim());
+    if (key) cookies[key] = val;
+  });
+  return cookies;
+};
+
+// Verify JWT during Socket.IO handshake
+io.use((socket, next) => {
+  try {
+    const authToken = socket.handshake.auth?.token;
+    const header = socket.handshake.headers?.authorization;
+    const cookies = parseCookies(socket.handshake.headers?.cookie || "");
+    const token =
+      (typeof authToken === "string" && authToken) ||
+      (header && header.startsWith("Bearer ") ? header.slice(7) : null) ||
+      cookies.token;
+
+    if (!token) {
+      return next(new Error("Unauthorized"));
+    }
+
+    const decoded = jwt.verify(token, process.env.SECRET_KEY);
+    socket.userId = String(decoded.userId || decoded.id || "");
+    if (!socket.userId) {
+      return next(new Error("Unauthorized"));
+    }
+    return next();
+  } catch {
+    return next(new Error("Unauthorized"));
+  }
+});
+
+// Helper: verify socket user participates in (or admins) a booking
+const canAccessBookingSocket = async (bookingId, userId) => {
+  const mongoose = require("mongoose");
+  if (!mongoose.Types.ObjectId.isValid(bookingId) || !userId) return { allowed: false };
+  const Booking = require("./models/Booking");
+  const Provider = require("./models/Provider");
+  const { User } = require("./models/userModel");
+
+  const [booking, user] = await Promise.all([
+    Booking.findById(bookingId),
+    User.findById(userId).select("role isAdmin"),
+  ]);
+  if (!booking) return { allowed: false };
+
+  const isAdmin = Boolean(user?.isAdmin || user?.role === "admin");
+  const isOwner = String(booking.user) === String(userId);
+
+  let isAssignedProvider = false;
+  if (booking.provider) {
+    const provider = await Provider.findById(booking.provider).select("userId");
+    isAssignedProvider = Boolean(provider?.userId) && String(provider.userId) === String(userId);
+  }
+
+  return {
+    allowed: isAdmin || isOwner || isAssignedProvider,
+    booking,
+    isAdmin,
+    isOwner,
+    isAssignedProvider,
+  };
+};
+
 // Real-time socket events for live location & bookings
 io.on("connection", (socket) => {
-  console.log("🔌 Socket client connected:", socket.id);
-
-  // Join a specific booking tracking room
-  socket.on("join_booking", (bookingId) => {
-    if (bookingId) {
+  // Join a specific booking tracking room (authorized participants only)
+  socket.on("join_booking", async (bookingId) => {
+    try {
+      const access = await canAccessBookingSocket(bookingId, socket.userId);
+      if (!access.allowed) return;
       socket.join(`booking_${bookingId}`);
-      console.log(`📍 Socket ${socket.id} joined tracking room booking_${bookingId}`);
+    } catch (err) {
+      console.error("Socket join_booking error:", err.message);
     }
   });
 
   socket.on("leave_booking", (bookingId) => {
     if (bookingId) {
       socket.leave(`booking_${bookingId}`);
-      console.log(`Socket ${socket.id} left tracking room booking_${bookingId}`);
     }
   });
 
-  // Client or Provider broadcasts live GPS location
+  // Client or Provider broadcasts live GPS location (role derived from DB, not trusted from payload)
   socket.on("update_location", async (data) => {
     try {
-      const { bookingId, role, lat, lng, heading, speed } = data || {};
+      const { bookingId, lat, lng, heading, speed } = data || {};
       if (!bookingId || lat === undefined || lng === undefined) return;
+      const numLat = Number(lat);
+      const numLng = Number(lng);
+      if (!Number.isFinite(numLat) || !Number.isFinite(numLng) || Math.abs(numLat) > 90 || Math.abs(numLng) > 180) {
+        return;
+      }
 
-      const Booking = require("./models/Booking");
-      const booking = await Booking.findById(bookingId);
-      if (!booking) return;
+      const access = await canAccessBookingSocket(bookingId, socket.userId);
+      if (!access.allowed || (!access.isAssignedProvider && !access.isOwner)) return;
+
+      const { booking, isAssignedProvider } = access;
 
       // Only allow live location updates during active service periods
       const activeStatuses = ["accepted", "on-the-way", "in-progress"];
@@ -192,30 +304,31 @@ io.on("connection", (socket) => {
       }
 
       const now = new Date();
-      if (role === "provider") {
+      const effectiveRole = isAssignedProvider ? "provider" : "customer";
+      if (effectiveRole === "provider") {
         booking.providerLiveLocation = {
-          lat: Number(lat),
-          lng: Number(lng),
+          lat: numLat,
+          lng: numLng,
           heading: heading ? Number(heading) : 0,
           speed: speed ? Number(speed) : 0,
           updatedAt: now
         };
       } else {
         booking.customerLiveLocation = {
-          lat: Number(lat),
-          lng: Number(lng),
+          lat: numLat,
+          lng: numLng,
           updatedAt: now
         };
       }
 
       await booking.save();
 
-      // Broadcast new coordinates to all parties listening to this booking
+      // Broadcast new coordinates to all authorized parties listening to this booking
       io.to(`booking_${bookingId}`).emit("location_updated", {
         bookingId,
-        role,
-        lat: Number(lat),
-        lng: Number(lng),
+        role: effectiveRole,
+        lat: numLat,
+        lng: numLng,
         heading: heading ? Number(heading) : 0,
         speed: speed ? Number(speed) : 0,
         updatedAt: now,
@@ -224,20 +337,28 @@ io.on("connection", (socket) => {
         customerLiveLocation: booking.customerLiveLocation
       });
     } catch (err) {
-      console.error("Socket update_location error:", err);
+      console.error("Socket update_location error:", err.message);
     }
   });
 
-  socket.on("join_user", (userId) => {
-    if (userId) socket.join(`user_${userId}`);
+  socket.on("join_user", () => {
+    if (socket.userId) socket.join(`user_${socket.userId}`);
   });
 
-  socket.on("join_admin", () => {
-    socket.join("admin_room");
+  socket.on("join_admin", async () => {
+    try {
+      const { User } = require("./models/userModel");
+      const user = await User.findById(socket.userId).select("role isAdmin");
+      if (user && (user.isAdmin || user.role === "admin")) {
+        socket.join("admin_room");
+      }
+    } catch (err) {
+      console.error("Socket join_admin error:", err.message);
+    }
   });
 
   socket.on("disconnect", () => {
-    // console.log("Socket disconnected:", socket.id);
+    // disconnected
   });
 });
 
@@ -274,7 +395,9 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
   console.error("Global Error Handler:", err.message || err);
   const status = err.status || err.statusCode || 500;
-  res.status(status).json({ success: false, message: err.message || "Something went wrong!" });
+  const isProd = process.env.NODE_ENV === "production";
+  const message = status >= 500 && isProd ? "Something went wrong!" : (err.message || "Something went wrong!");
+  res.status(status).json({ success: false, message });
 });
 
 // Handle port listen errors gracefully

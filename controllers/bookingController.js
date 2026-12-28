@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const Booking = require('../models/Booking');
 const Provider = require('../models/Provider');
 const { User } = require('../models/userModel');
@@ -7,7 +8,15 @@ const loyaltyService = require('../utilities/loyaltyService');
 const { sendNotification } = require('../utilities/notificationService');
 
 const bookingOTPs = new Map();
-const generateOTP = () => Math.floor(100000 + Math.random() * 900000).toString();
+const MAX_BOOKING_OTP_ATTEMPTS = 5;
+const generateOTP = () => crypto.randomInt(100000, 1000000).toString();
+const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const safeOtpMatch = (expected, provided) => {
+  const a = Buffer.from(String(expected || '').trim());
+  const b = Buffer.from(String(provided || '').trim());
+  if (a.length === 0 || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+};
 
 // Live tracking and status updates are scoped to the two people in a booking:
 // the customer who created it and the specialist assigned to it.
@@ -32,13 +41,6 @@ const validateCouponCode = async (userId, couponCode) => {
 
 const createBooking = async (req, res) => {
   try {
-    console.log('CreateBooking invoked');
-    console.log('Headers:', {
-      authorization: req.headers.authorization,
-      origin: req.headers.origin,
-      'content-type': req.headers['content-type'],
-    });
-    console.log('Body:', req.body);
     const userId = req.userId;
     const {
       serviceType,
@@ -118,21 +120,11 @@ const createBooking = async (req, res) => {
       originalAmount = dbService.totalEstimatedPrice || dbService.basePrice || originalAmount || 499;
     }
 
-    if (req.body.amount && Number(req.body.amount) > 0) {
-      originalAmount = Number(req.body.amount);
-    }
-    // The client sends the pre-discount price separately; trust it for the receipt
-    // so a loyalty coupon doesn't rewrite the job's original value.
-    if (req.body.originalAmount && Number(req.body.originalAmount) > 0) {
-      originalAmount = Number(req.body.originalAmount);
-    }
-    const payableAmount = req.body.amount && Number(req.body.amount) > 0
-      ? Math.min(Number(req.body.amount), originalAmount)
-      : originalAmount;
-
+    // Always compute pricing server-side from catalog/DB (never trust client-submitted amount)
     if (!originalAmount || originalAmount <= 0) {
       originalAmount = 499;
     }
+    const payableAmount = originalAmount;
 
     const targetProviderId = req.body.providerId || dbService?.providerId || null;
     if (targetProviderId && preferredDate && preferredTime) {
@@ -157,6 +149,7 @@ const createBooking = async (req, res) => {
 
     bookingOTPs.set(userId, {
       otp,
+      attempts: 0,
       expiry: Date.now() + 10 * 60 * 1000,
       bookingData: {
         serviceType,
@@ -282,7 +275,15 @@ const verifyBookingOTP = async (req, res) => {
       bookingOTPs.delete(userId);
       return res.status(400).json({ success: false, message: 'OTP expired.' });
     }
-    if (otpData.otp !== otp) {
+    if ((otpData.attempts || 0) >= MAX_BOOKING_OTP_ATTEMPTS) {
+      bookingOTPs.delete(userId);
+      return res.status(429).json({ success: false, message: 'Too many invalid OTP attempts. Please create the booking again.' });
+    }
+    if (!safeOtpMatch(otpData.otp, otp)) {
+      otpData.attempts = (otpData.attempts || 0) + 1;
+      if (otpData.attempts >= MAX_BOOKING_OTP_ATTEMPTS) {
+        bookingOTPs.delete(userId);
+      }
       return res.status(400).json({ success: false, message: 'Invalid OTP.' });
     }
 
@@ -320,7 +321,7 @@ const verifyBookingOTP = async (req, res) => {
       matchedProvider = await Provider.findOne({
         $or: [
           { services: { $in: [bookingData.serviceType, String(bookingData.serviceType).toLowerCase()] } },
-          { category: new RegExp(`^${bookingData.serviceType}$`, 'i') }
+          { category: new RegExp(`^${escapeRegExp(bookingData.serviceType)}$`, 'i') }
         ]
       });
     }
@@ -683,13 +684,15 @@ const getServices = async (req, res) => {
 const updateLiveLocation = async (req, res) => {
   try {
     const { bookingId } = req.params;
-    const { role, lat, lng, heading, speed } = req.body;
+    const { lat, lng, heading, speed } = req.body;
 
-    if (lat === undefined || lng === undefined) {
-      return res.status(400).json({ success: false, message: 'Latitude and Longitude are required' });
+    const numLat = Number(lat);
+    const numLng = Number(lng);
+    if (lat === undefined || lng === undefined || !Number.isFinite(numLat) || !Number.isFinite(numLng) || Math.abs(numLat) > 90 || Math.abs(numLng) > 180) {
+      return res.status(400).json({ success: false, message: 'Valid latitude and longitude are required' });
     }
 
-    const booking = await Booking.findById(bookingId).populate('provider', 'name phone profilePicture');
+    const booking = await Booking.findById(bookingId).populate('provider', 'name phone profilePicture userId');
     if (!booking) {
       return res.status(404).json({ success: false, message: 'Booking not found' });
     }
@@ -697,6 +700,10 @@ const updateLiveLocation = async (req, res) => {
     if (!(await isBookingParticipant(booking, req.userId))) {
       return res.status(403).json({ success: false, message: 'Not allowed to update this booking location' });
     }
+
+    const effectiveRole = booking.provider?.userId && String(booking.provider.userId) === String(req.userId)
+      ? 'provider'
+      : 'customer';
 
     const activeStatuses = ['accepted', 'on-the-way', 'in-progress'];
     if (!activeStatuses.includes(booking.status)) {
@@ -707,18 +714,18 @@ const updateLiveLocation = async (req, res) => {
     }
 
     const now = new Date();
-    if (role === 'provider') {
+    if (effectiveRole === 'provider') {
       booking.providerLiveLocation = {
-        lat: Number(lat),
-        lng: Number(lng),
+        lat: numLat,
+        lng: numLng,
         heading: heading ? Number(heading) : 0,
         speed: speed ? Number(speed) : 0,
         updatedAt: now
       };
     } else {
       booking.customerLiveLocation = {
-        lat: Number(lat),
-        lng: Number(lng),
+        lat: numLat,
+        lng: numLng,
         updatedAt: now
       };
     }
@@ -729,9 +736,9 @@ const updateLiveLocation = async (req, res) => {
     if (req.io) {
       req.io.to(`booking_${bookingId}`).emit('location_updated', {
         bookingId,
-        role,
-        lat: Number(lat),
-        lng: Number(lng),
+        role: effectiveRole,
+        lat: numLat,
+        lng: numLng,
         heading: heading ? Number(heading) : 0,
         speed: speed ? Number(speed) : 0,
         updatedAt: now,
@@ -961,14 +968,19 @@ const requestAdditionalCharge = async (req, res) => {
   try {
     const { bookingId } = req.params;
     const { reason, material, labour, amount, image } = req.body;
-    if (!reason || !amount || Number(amount) <= 0) return res.status(400).json({ success: false, message: 'Reason and amount are required' });
+    const numAmount = Number(amount);
+    const numMaterial = Number(material) || 0;
+    const numLabour = Number(labour) || 0;
+    if (!reason || !Number.isFinite(numAmount) || numAmount <= 0 || !Number.isFinite(numMaterial) || numMaterial < 0 || !Number.isFinite(numLabour) || numLabour < 0) {
+      return res.status(400).json({ success: false, message: 'Reason and valid non-negative amounts are required' });
+    }
     const booking = await Booking.findById(bookingId);
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
     // Verify provider owns this booking
     const prov = await Provider.findOne({ userId: req.userId });
     if (!prov || String(booking.provider) !== String(prov._id)) return res.status(403).json({ success: false, message: 'Not authorized' });
     if (booking.additionalCharge && booking.additionalCharge.status === 'pending') return res.status(400).json({ success: false, message: 'An additional charge request is already pending approval' });
-    booking.additionalCharge = { reason, material: Number(material) || 0, labour: Number(labour) || 0, amount: Number(amount), image: image || '', status: 'pending', requestedAt: new Date() };
+    booking.additionalCharge = { reason: String(reason).trim(), material: numMaterial, labour: numLabour, amount: numAmount, image: image || '', status: 'pending', requestedAt: new Date() };
     await booking.save();
     try {
       await sendNotification({ recipient: booking.user, recipientRole: 'customer', title: 'Additional Charge Requested', message: `Your provider has requested an additional charge of ₹${amount} for: ${reason}. Please approve or reject.`, type: 'additional_charge', bookingId: booking._id, io: req.io });

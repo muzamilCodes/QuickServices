@@ -10,6 +10,7 @@ const {
     getAllProviders,
     approveProvider,
     rejectProvider,
+    deleteProvider,
     getDashboardStats,
     getServices,
     createService,
@@ -61,6 +62,7 @@ router.delete('/bookings/:bookingId', deleteBooking);
 router.get('/providers', getAllProviders);
 router.put('/providers/:providerId/approve', approveProvider);
 router.put('/providers/:providerId/reject', rejectProvider);
+router.delete('/providers/:providerId', deleteProvider);
 
 router.get('/services', getServices);
 router.post('/services', createService);

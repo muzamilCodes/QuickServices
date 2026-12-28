@@ -1,7 +1,17 @@
 const { User } = require("../models/userModel");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
 const { sendEmail, generateOtpTemplate } = require("../utilities/emailService");
+
+const MAX_OTP_ATTEMPTS = 5;
+const generateOtp = () => crypto.randomInt(100000, 1000000).toString();
+const safeOtpMatch = (expected, provided) => {
+  const a = Buffer.from(String(expected || "").trim());
+  const b = Buffer.from(String(provided || "").trim());
+  if (a.length === 0 || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+};
 
 // Email send success/failure return kare
 const sendOtpEmail = async (to, subject, otp, title) => {
@@ -29,7 +39,6 @@ const validateStrongPassword = (pwd) => {
 // ===================== REGISTER =====================
 exports.register = async (req, res) => {
   try {
-    console.log('Register invoked, body:', req.body);
     const { username, email, password, mobile, phone } = req.body;
     const rawMobile = mobile || phone;
 
@@ -75,12 +84,13 @@ exports.register = async (req, res) => {
         return res.status(400).json({ success: false, message: "User already exists with same email" });
       }
 
-      const otp = Math.floor(100000 + Math.random() * 900000).toString();
+      const otp = generateOtp();
       existingUser.username = username.trim();
       existingUser.mobile = cleanMobile;
       existingUser.password = await bcrypt.hash(password, 12);
       existingUser.otp = otp;
       existingUser.otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
+      existingUser.otpAttempts = 0;
       await existingUser.save();
 
       const emailSent = await sendOtpEmail(
@@ -99,7 +109,7 @@ exports.register = async (req, res) => {
     }
 
     // OTP generate
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = generateOtp();
 
     const hashedPassword = await bcrypt.hash(password, 12);
 
@@ -110,6 +120,7 @@ exports.register = async (req, res) => {
       password: hashedPassword,
       otp,
       otpExpiry: new Date(Date.now() + 10 * 60 * 1000),
+      otpAttempts: 0,
       isVerified: false,
     });
 
@@ -128,11 +139,10 @@ exports.register = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('❌ Register error:', error?.message || error, error?.stack);
+    console.error('❌ Register error:', error?.message || error);
     return res.status(500).json({
       success: false,
       message: "Server error",
-      ...(process.env.NODE_ENV !== 'production' && { detail: error?.message }),
     });
   }
 };
@@ -224,9 +234,10 @@ exports.login = async (req, res) => {
 
     // OTP verification check: If not verified, generate new OTP and return needsVerification
     if (!user.isVerified) {
-      const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
+      const newOtp = generateOtp();
       user.otp = newOtp;
       user.otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
+      user.otpAttempts = 0;
       await user.save();
       void sendOtpEmail(user.email, 'QuickServices: verify your account', newOtp, "Login Verification");
 
@@ -295,10 +306,11 @@ exports.updateProfile = async (req, res) => {
       }
 
       // Generate OTP and store as pending
-      const otp = Math.floor(100000 + Math.random() * 900000).toString();
+      const otp = generateOtp();
       currentUser.pendingEmail = normalizedNewEmail;
       currentUser.pendingEmailOtp = otp;
       currentUser.pendingEmailOtpExpiry = new Date(Date.now() + 10 * 60 * 1000);
+      currentUser.pendingEmailOtpAttempts = 0;
 
       // Save non-email fields immediately
       if (username) currentUser.username = username.trim();
@@ -344,7 +356,7 @@ exports.updateProfile = async (req, res) => {
     }
     if (req.file) updateData.profilePic = `/uploads/${req.file.filename}`;
 
-    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true }).select('-password');
+    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true }).select('-password -otp -otpExpiry -pendingEmailOtp -pendingEmailOtpExpiry');
 
     return res.status(200).json({
       success: true,
@@ -377,13 +389,27 @@ exports.confirmEmailChange = async (req, res) => {
       return res.status(400).json({ success: false, message: 'No pending email change found.' });
     }
 
+    if ((user.pendingEmailOtpAttempts || 0) >= MAX_OTP_ATTEMPTS) {
+      user.pendingEmailOtp = null;
+      user.pendingEmailOtpExpiry = null;
+      user.pendingEmailOtpAttempts = 0;
+      await user.save();
+      return res.status(429).json({ success: false, message: 'Too many invalid OTP attempts. Please request a new code.' });
+    }
+
     const cleanOtp = String(otp).trim();
     const isValid =
-      String(user.pendingEmailOtp).trim() === cleanOtp &&
       user.pendingEmailOtpExpiry &&
-      user.pendingEmailOtpExpiry > new Date();
+      user.pendingEmailOtpExpiry > new Date() &&
+      safeOtpMatch(user.pendingEmailOtp, cleanOtp);
 
     if (!isValid) {
+      user.pendingEmailOtpAttempts = (user.pendingEmailOtpAttempts || 0) + 1;
+      if (user.pendingEmailOtpAttempts >= MAX_OTP_ATTEMPTS) {
+        user.pendingEmailOtp = null;
+        user.pendingEmailOtpExpiry = null;
+      }
+      await user.save();
       return res.status(400).json({ success: false, message: 'Invalid or expired OTP. Please try again.' });
     }
 
@@ -393,6 +419,7 @@ exports.confirmEmailChange = async (req, res) => {
     user.pendingEmail = null;
     user.pendingEmailOtp = null;
     user.pendingEmailOtpExpiry = null;
+    user.pendingEmailOtpAttempts = 0;
     await user.save();
 
     // Issue a fresh token with the new email
@@ -434,19 +461,22 @@ exports.sendOTP = async (req, res) => {
       return res.status(400).json({ message: "Email and mobile required" });
     }
 
-    const user = await User.findOne({ email, mobile });
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const cleanMobile = String(mobile).replace(/\D/g, "").slice(-10);
+    const user = await User.findOne({ email: normalizedEmail, mobile: cleanMobile });
     if (!user) return res.status(400).json({ message: "User not found" });
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = generateOtp();
 
     user.otp = otp;
     user.otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
+    user.otpAttempts = 0;
 
     await user.save();
 
     const { html, text } = generateOtpTemplate(otp, "Login Verification");
     await sendEmail(
-      email,
+      normalizedEmail,
       'QuickServices: your login verification code',
       html,
       text
@@ -475,45 +505,50 @@ exports.logout = async (req, res) => {
 exports.verifyOTP = async (req, res) => {
   try {
     const { email, otp } = req.body;
+    if (!email || !otp) {
+      return res.status(400).json({ success: false, message: "Email and OTP are required" });
+    }
 
-    const user = await User.findOne({ email: email.toLowerCase().trim() });
+    const user = await User.findOne({ email: String(email).toLowerCase().trim() });
 
     if (!user) {
       return res.status(400).json({
         success: false,
-        message: "User not found",
+        message: "Invalid or expired OTP. Please try again.",
       });
     }
 
     const cleanOtp = String(otp || '').trim();
 
     if (user.isVerified) {
-      const token = jwt.sign(
-        { userId: user._id, email: user.email },
-        process.env.SECRET_KEY,
-        { expiresIn: "7d" }
-      );
-      return res.status(200).json({
-        success: true,
-        message: "Account already verified",
-        token,
-        user: {
-          id: user._id,
-          email: user.email,
-          username: user.username,
-          mobile: user.mobile,
-          profilePic: user.profilePic,
-          isAdmin: user.isAdmin,
-          role: user.role || 'customer'
-        }
+      return res.status(400).json({
+        success: false,
+        message: "Account is already verified. Please log in.",
+      });
+    }
+
+    if ((user.otpAttempts || 0) >= MAX_OTP_ATTEMPTS) {
+      user.otp = null;
+      user.otpExpiry = null;
+      user.otpAttempts = 0;
+      await user.save();
+      return res.status(429).json({
+        success: false,
+        message: "Too many invalid OTP attempts. Please request a new OTP.",
       });
     }
 
     const isValid = Boolean(user.otp)
-      && String(user.otp).trim() === cleanOtp
       && user.otpExpiry
-      && user.otpExpiry > new Date();
+      && user.otpExpiry > new Date()
+      && safeOtpMatch(user.otp, cleanOtp);
     if (!isValid) {
+      user.otpAttempts = (user.otpAttempts || 0) + 1;
+      if (user.otpAttempts >= MAX_OTP_ATTEMPTS) {
+        user.otp = null;
+        user.otpExpiry = null;
+      }
+      await user.save();
       return res.status(400).json({
         success: false,
         message: "Invalid or expired OTP. Please try again.",
@@ -523,6 +558,7 @@ exports.verifyOTP = async (req, res) => {
     user.isVerified = true;
     user.otp = null;
     user.otpExpiry = null;
+    user.otpAttempts = 0;
     await user.save();
 
     const token = jwt.sign(
@@ -562,18 +598,20 @@ exports.resendOTP = async (req, res) => {
 
     if (!email) return res.status(400).json({ success: false, message: "Email required" });
 
-    const user = await User.findOne({ email });
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const user = await User.findOne({ email: normalizedEmail });
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = generateOtp();
 
     user.otp = otp;
     user.otpExpiry = new Date(Date.now() + 10 * 60 * 1000);
+    user.otpAttempts = 0;
 
     await user.save();
 
     const emailSent = await sendOtpEmail(
-      email,
+      normalizedEmail,
       'QuickServices: your new verification code',
       otp,
       "New Verification Code"
@@ -602,9 +640,23 @@ exports.resendOTP = async (req, res) => {
 exports.verifyResetOTP = async (req, res) => {
   try {
     const { email, otp } = req.body;
-    const user = await User.findOne({ email: email.toLowerCase().trim() });
-    if (!user) return res.status(400).json({ success: false, message: "User not found" });
-    if (!user.otp || String(user.otp).trim() !== String(otp).trim() || !user.otpExpiry || user.otpExpiry < new Date()) {
+    if (!email || !otp) return res.status(400).json({ success: false, message: "Email and OTP required" });
+    const user = await User.findOne({ email: String(email).toLowerCase().trim() });
+    if (!user) return res.status(400).json({ success: false, message: "Invalid or expired OTP" });
+    if ((user.otpAttempts || 0) >= MAX_OTP_ATTEMPTS) {
+      user.otp = null;
+      user.otpExpiry = null;
+      user.otpAttempts = 0;
+      await user.save();
+      return res.status(429).json({ success: false, message: "Too many invalid attempts. Request a new OTP." });
+    }
+    if (!user.otp || !user.otpExpiry || user.otpExpiry < new Date() || !safeOtpMatch(user.otp, otp)) {
+      user.otpAttempts = (user.otpAttempts || 0) + 1;
+      if (user.otpAttempts >= MAX_OTP_ATTEMPTS) {
+        user.otp = null;
+        user.otpExpiry = null;
+      }
+      await user.save();
       return res.status(400).json({ success: false, message: "Invalid or expired OTP" });
     }
     // The OTP stays live until /reset-password consumes it, so that endpoint can
@@ -626,9 +678,10 @@ exports.forgotPass = async (req, res) => {
     if (!user) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = generateOtp();
     user.otp = otp;
     user.otpExpiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    user.otpAttempts = 0;
     await user.save();
 
     const emailSent = await sendOtpEmail(
@@ -739,22 +792,24 @@ exports.changePasswordAuthenticated = async (req, res) => {
     return res.status(500).json({ success: false, message: "Server error" });
   }
 };
-// ===================== CHANGE USERNAME / EMAIL (profile edit) =====================
+// ===================== CHANGE USERNAME (profile edit; email requires OTP flow) =====================
 exports.changeUsername = async (req, res) => {
   try {
     const userId = req.userId;
-    const { username, email, mobile } = req.body;
+    const { username, mobile } = req.body;
     if (!userId) return res.status(401).json({ success: false, message: "Not authenticated" });
-    if (!username || !email) return res.status(400).json({ success: false, message: "Username and email required" });
-    const existingEmail = await User.findOne({ email, _id: { $ne: userId } });
-    if (existingEmail) return res.status(400).json({ success: false, message: "Email already in use" });
-    const existingUsername = await User.findOne({ username, _id: { $ne: userId } });
+    if (!username) return res.status(400).json({ success: false, message: "Username required" });
+    const existingUsername = await User.findOne({ username: username.trim(), _id: { $ne: userId } });
     if (existingUsername) return res.status(400).json({ success: false, message: "Username taken" });
-    const updateData = { username: username.trim(), email: email.trim(), mobile: mobile ? mobile.trim() : "" };
+    const updateData = { username: username.trim() };
+    if (mobile) {
+      const cleanMobile = String(mobile).replace(/\D/g, "").slice(-10);
+      if (cleanMobile.length === 10) updateData.mobile = cleanMobile;
+    }
     if (req.file) {
       updateData.profilePic = `/uploads/${req.file.filename}`;
     }
-    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true }).select("-password");
+    const updatedUser = await User.findByIdAndUpdate(userId, updateData, { new: true }).select("-password -otp -otpExpiry -pendingEmailOtp -pendingEmailOtpExpiry");
     return res.status(200).json({ success: true, message: "Profile updated", payload: updatedUser, profilePic: updatedUser.profilePic });
   } catch (error) {
     console.error(error);
@@ -797,7 +852,20 @@ exports.resetPassword = async (req, res) => {
     if (!user) {
       return res.status(404).json({ success: false, message: "User not found" });
     }
-    if (!user.otp || String(user.otp).trim() !== String(otp).trim() || !user.otpExpiry || user.otpExpiry < new Date()) {
+    if ((user.otpAttempts || 0) >= MAX_OTP_ATTEMPTS) {
+      user.otp = null;
+      user.otpExpiry = null;
+      user.otpAttempts = 0;
+      await user.save();
+      return res.status(429).json({ success: false, message: "Too many invalid attempts. Request a new OTP." });
+    }
+    if (!user.otp || !user.otpExpiry || user.otpExpiry < new Date() || !safeOtpMatch(user.otp, otp)) {
+      user.otpAttempts = (user.otpAttempts || 0) + 1;
+      if (user.otpAttempts >= MAX_OTP_ATTEMPTS) {
+        user.otp = null;
+        user.otpExpiry = null;
+      }
+      await user.save();
       return res.status(400).json({ success: false, message: "Invalid or expired OTP" });
     }
     const hashedPassword = await bcrypt.hash(newPassword, 12);
@@ -805,6 +873,7 @@ exports.resetPassword = async (req, res) => {
     // Clear OTP fields to prevent reuse
     user.otp = null;
     user.otpExpiry = null;
+    user.otpAttempts = 0;
     await user.save();
     return res.status(200).json({ success: true, message: "Password reset successfully" });
   } catch (error) {
@@ -817,7 +886,7 @@ exports.verifyAdmin = async (req, res) => {
   try {
     const userId = req.userId;
     if (!userId) return res.status(401).json({ success: false, message: "User ID missing" });
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).select("-password -otp -otpExpiry -pendingEmailOtp -pendingEmailOtpExpiry");
     if (!user) return res.status(404).json({ success: false, message: "User not found" });
     if (user.isAdmin === true) return res.status(200).json({ success: true, message: "Admin Verified", payload: user });
     return res.status(403).json({ success: false, message: "Only admin can access" });
@@ -870,7 +939,7 @@ exports.updateUserStatus = async (req, res) => {
 exports.makeAdmin = async (req, res) => {
   try {
     const { userId } = req.params;
-    const user = await User.findById(userId);
+    const user = await User.findById(userId).select("-password -otp -otpExpiry -pendingEmailOtp -pendingEmailOtpExpiry");
     if (!user) return res.status(404).json({ message: "User not found" });
     user.isAdmin = true;
     await user.save();
@@ -1066,15 +1135,15 @@ exports.getUserNotifications = async (req, res) => {
 exports.deleteMyAccount = async (req, res) => {
   try {
     const userId = req.userId;
-    const { password } = req.body;
+    const { password } = req.body || {};
+    if (!password) {
+      return res.status(400).json({ success: false, message: 'Password is required to delete your account' });
+    }
     const user = await User.findById(userId);
     if (!user) return res.status(404).json({ success: false, message: 'User not found' });
 
-    if (password) {
-      const bcrypt = require('bcryptjs');
-      const isMatch = await bcrypt.compare(password, user.password);
-      if (!isMatch) return res.status(400).json({ success: false, message: 'Incorrect password' });
-    }
+    const isMatch = await bcrypt.compare(String(password), user.password);
+    if (!isMatch) return res.status(400).json({ success: false, message: 'Incorrect password' });
 
     const Booking = require('../models/Booking');
     const activeCount = await Booking.countDocuments({

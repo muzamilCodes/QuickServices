@@ -2,6 +2,15 @@ const express = require('express');
 const router = express.Router();
 const sendEmail = require('../utilities/emailService');
 
+const escapeHtml = (value) =>
+    String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+const escapeRegExp = (value) => String(value ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 // Public routes - no authentication required
 
 // Get public services (from admin & approved provider services)
@@ -95,15 +104,15 @@ router.post('/contact', async (req, res) => {
         try {
             await sendEmail(
                 process.env.EMAIL_FROM,
-                `QuickServices Contact: ${topic || 'General support'}`,
+                `QuickServices Contact: ${String(topic || 'General support').replace(/[\r\n]/g, ' ')}`,
                 `
                     <h2>New contact message</h2>
-                    <p><strong>Name:</strong> ${name}</p>
-                    <p><strong>Phone:</strong> ${phone}</p>
-                    <p><strong>Email:</strong> ${email}</p>
-                    <p><strong>Topic:</strong> ${topic || 'General support'}</p>
+                    <p><strong>Name:</strong> ${escapeHtml(name)}</p>
+                    <p><strong>Phone:</strong> ${escapeHtml(phone)}</p>
+                    <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+                    <p><strong>Topic:</strong> ${escapeHtml(topic || 'General support')}</p>
                     <p><strong>Message:</strong></p>
-                    <p>${message}</p>
+                    <p>${escapeHtml(message)}</p>
                 `
             );
         } catch (mailErr) {
@@ -121,10 +130,12 @@ router.post('/contact', async (req, res) => {
 router.get('/reverse-geocode', async (req, res) => {
     try {
         const { lat, lng } = req.query;
-        if (!lat || !lng) {
-            return res.status(400).json({ success: false, message: 'Latitude and Longitude are required' });
+        const numLat = Number(lat);
+        const numLng = Number(lng);
+        if (!lat || !lng || !Number.isFinite(numLat) || !Number.isFinite(numLng) || Math.abs(numLat) > 90 || Math.abs(numLng) > 180) {
+            return res.status(400).json({ success: false, message: 'Valid latitude and longitude are required' });
         }
-        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&addressdetails=1`;
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${encodeURIComponent(numLat)}&lon=${encodeURIComponent(numLng)}&addressdetails=1`;
         const response = await fetch(url, {
             headers: {
                 'User-Agent': 'QuickServicesKashmir/1.0 (contact@quickserviceskashmir.com)'
@@ -175,10 +186,11 @@ router.get('/service-details/:serviceId', async (req, res) => {
         const isObjId = mongoose.Types.ObjectId.isValid(serviceId);
 
         // 1. Fetch Service from Service model
+        const safeNameRegex = new RegExp(`^${escapeRegExp(serviceId.replace(/[-_]/g, ' '))}$`, 'i');
         let serviceDoc = await Service.findOne({
             $or: [
                 { id: serviceId },
-                { name: new RegExp(`^${serviceId.replace(/[-_]/g, ' ')}$`, 'i') },
+                { name: safeNameRegex },
                 ...(isObjId ? [{ _id: serviceId }] : [])
             ]
         }).populate('providerId');
@@ -188,7 +200,7 @@ router.get('/service-details/:serviceId', async (req, res) => {
             const provSubmission = await ProviderService.findOne({
                 $or: [
                     ...(isObjId ? [{ _id: serviceId }] : []),
-                    { name: new RegExp(`^${serviceId.replace(/[-_]/g, ' ')}$`, 'i') }
+                    { name: safeNameRegex }
                 ]
             }).populate('providerId');
 

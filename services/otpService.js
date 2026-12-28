@@ -31,9 +31,8 @@ class OTPService {
                 expiresAt: new Date(Date.now() + 10 * 60 * 1000)
             });
             
-            // Console mein dikhega (development ke liye)
-            console.log(`📧 OTP for ${email}: ${otp}`);
-            console.log(`⏰ Expires in 10 minutes`);
+            // Never log OTP values
+            console.log(`📧 OTP generated for ${email} (expires in 10 minutes)`);
             
             // Send email (optional - agar email setup hai toh)
             if (process.env.EMAIL_USER && process.env.EMAIL_USER !== 'test@gmail.com') {

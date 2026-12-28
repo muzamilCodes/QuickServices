@@ -55,58 +55,33 @@ exports.registerProvider = async (req, res) => {
         const normalizedEmail = email.trim().toLowerCase();
         const cleanMobile = phone.replace(/\D/g, "").slice(-10);
 
-        let user = await User.findOne({ email: normalizedEmail });
-        const hashedPassword = await bcrypt.hash(password, 12);
-
-        let provider = null;
-        if (user) {
-            // GUARD: Never overwrite an admin account or a customer who hasn't consented to become a provider
-            if (user.isAdmin || user.role === 'admin') {
-                return res.status(400).json({
-                    success: false,
-                    message: 'An account with this email already exists. Please use a different email address.'
-                });
-            }
-            // Check if already registered as provider
-            provider = await Provider.findOne({ $or: [{ userId: user._id }, { email: normalizedEmail }] });
-            // Only update non-sensitive fields; keep existing password if provider is re-registering
-            user.role = 'provider';
-            user.password = hashedPassword; // allow password reset on re-registration
-            user.isVerified = true;
-            if (cleanMobile) user.mobile = cleanMobile;
-            await user.save();
-        } else {
-            // Check if mobile already exists on another account
-            const existingMobileUser = await User.findOne({ mobile: cleanMobile });
-            if (existingMobileUser) {
-                // GUARD: Never overwrite admin by mobile clash
-                if (existingMobileUser.isAdmin || existingMobileUser.role === 'admin') {
-                    return res.status(400).json({
-                        success: false,
-                        message: 'This phone number is already associated with an existing account. Please use a different phone number.'
-                    });
-                }
-                // Reuse existing user, update their email and password for provider
-                user = existingMobileUser;
-                user.email = normalizedEmail;
-                user.role = 'provider';
-                user.password = hashedPassword;
-                user.isVerified = true;
-                await user.save();
-                provider = await Provider.findOne({ $or: [{ userId: user._id }, { email: normalizedEmail }] });
-            } else {
-                user = await User.create({
-                    username: name.trim(),
-                    email: normalizedEmail,
-                    mobile: cleanMobile,
-                    password: hashedPassword,
-                    role: 'provider',
-                    isVerified: true,
-                    profilePic: profilePicture || '',
-                    address: { street: address || '', city: city || 'Srinagar', state: 'Jammu & Kashmir' }
-                });
-            }
+        const existingEmailUser = await User.findOne({ email: normalizedEmail });
+        const existingMobileUser = cleanMobile ? await User.findOne({ mobile: cleanMobile }) : null;
+        if (existingEmailUser) {
+            return res.status(409).json({
+                success: false,
+                message: 'An account with this email already exists. Please log in or use a different email address.'
+            });
         }
+        if (existingMobileUser) {
+            return res.status(409).json({
+                success: false,
+                message: 'This phone number is already associated with an existing account. Please log in or use a different phone number.'
+            });
+        }
+
+        const hashedPassword = await bcrypt.hash(password, 12);
+        const user = await User.create({
+            username: name.trim(),
+            email: normalizedEmail,
+            mobile: cleanMobile,
+            password: hashedPassword,
+            role: 'provider',
+            isVerified: true,
+            profilePic: profilePicture || '',
+            address: { street: address || '', city: city || 'Srinagar', state: 'Jammu & Kashmir' }
+        });
+        let provider = null;
 
         // Clean services array if comma separated string
         let serviceList = Array.isArray(services) ? services : (services ? services.split(',').map(s => s.trim().toLowerCase()) : []);
@@ -172,26 +147,15 @@ exports.registerProvider = async (req, res) => {
             });
         }
 
-        const token = jwt.sign(
-            { userId: user._id, email: user.email },
-            process.env.SECRET_KEY,
-            { expiresIn: '7d' }
-        );
-
         return res.status(201).json({
             success: true,
-            message: 'Service Provider registration submitted successfully! Your profile is active and pending admin approval.',
-            token,
-            user: {
-                id: user._id,
-                username: user.username,
-                email: user.email,
-                mobile: user.mobile,
-                role: user.role,
-                profilePic: user.profilePic,
-                isAdmin: user.isAdmin
-            },
-            provider: provider
+            message: 'Service Provider registration submitted successfully! Your profile is pending admin approval.',
+            provider: {
+                _id: provider._id,
+                name: provider.name,
+                category: provider.category,
+                isApproved: provider.isApproved
+            }
         });
     } catch (error) {
         console.error('registerProvider error:', error);
@@ -232,7 +196,6 @@ exports.updateMyProfile = async (req, res) => {
             'whatsappNumber',
             'category',
             'services',
-            'customServices',
             'experience',
             'skills',
             'qualifications',
@@ -251,6 +214,21 @@ exports.updateMyProfile = async (req, res) => {
             if (req.body[field] !== undefined) {
                 provider[field] = req.body[field];
             }
+        }
+
+        // Preserve admin approval flags on custom services if submitted via profile update
+        if (Array.isArray(req.body.customServices)) {
+            const existingMap = new Map(
+                (provider.customServices || []).map((svc) => [String(svc.name || '').toLowerCase(), svc])
+            );
+            provider.customServices = req.body.customServices.map((svc) => {
+                const prev = existingMap.get(String(svc?.name || '').toLowerCase());
+                return {
+                    ...svc,
+                    status: prev?.status || 'pending',
+                    isApproved: Boolean(prev?.isApproved),
+                };
+            });
         }
 
         await provider.save();
@@ -277,21 +255,26 @@ exports.getProviders = async (req, res) => {
         const { service, city, category, search, page = 1, limit = 12 } = req.query;
 
         const query = { isApproved: true };
-        if (service) query.services = { $in: [service.toLowerCase()] };
-        if (category) query.category = new RegExp(category, 'i');
-        if (city) query['location.city'] = new RegExp(city, 'i');
+        if (service) query.services = { $in: [String(service).toLowerCase()] };
+        if (category) query.category = new RegExp(escapeRegExp(category), 'i');
+        if (city) query['location.city'] = new RegExp(escapeRegExp(city), 'i');
         if (search) {
+            const safeSearch = new RegExp(escapeRegExp(search), 'i');
             query.$or = [
-                { name: new RegExp(search, 'i') },
-                { description: new RegExp(search, 'i') },
-                { qualifications: new RegExp(search, 'i') }
+                { name: safeSearch },
+                { description: safeSearch },
+                { qualifications: safeSearch }
             ];
         }
 
+        const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 12, 1), 50);
+        const safePage = Math.max(parseInt(page, 10) || 1, 1);
+
         const providers = await Provider.find(query)
-            .populate('userId', 'username email profilePic')
-            .skip((page - 1) * limit)
-            .limit(parseInt(limit))
+            .select('-documents')
+            .populate('userId', 'username profilePic')
+            .skip((safePage - 1) * safeLimit)
+            .limit(safeLimit)
             .sort({ rating: -1, createdAt: -1 });
 
         const total = await Provider.countDocuments(query);
@@ -300,15 +283,15 @@ exports.getProviders = async (req, res) => {
             success: true,
             providers,
             pagination: {
-                page: parseInt(page),
-                limit: parseInt(limit),
+                page: safePage,
+                limit: safeLimit,
                 total,
-                pages: Math.ceil(total / limit)
+                pages: Math.ceil(total / safeLimit)
             }
         });
     } catch (error) {
         console.error('getProviders error:', error);
-        return res.status(500).json({ success: false, message: error.message });
+        return res.status(500).json({ success: false, message: 'Failed to load providers' });
     }
 };
 
@@ -317,8 +300,9 @@ exports.getProviderById = async (req, res) => {
     try {
         const { providerId } = req.params;
 
-        const provider = await Provider.findById(providerId)
-            .populate('userId', 'username email profilePic');
+        const provider = await Provider.findOne({ _id: providerId, isApproved: true })
+            .select('-documents')
+            .populate('userId', 'username profilePic');
 
         if (!provider) {
             return res.status(404).json({ success: false, message: 'Provider not found' });
@@ -327,7 +311,7 @@ exports.getProviderById = async (req, res) => {
         return res.json({ success: true, provider });
     } catch (error) {
         console.error('getProviderById error:', error);
-        return res.status(500).json({ success: false, message: error.message });
+        return res.status(500).json({ success: false, message: 'Failed to load provider' });
     }
 };
 

@@ -10,6 +10,14 @@ const { sendNotification } = require('../utilities/notificationService');
 const bcrypt = require('bcrypt');
 const { sendEmail, generateContactReplyTemplate } = require('../utilities/emailService');
 
+const escapeHtml = (value) =>
+    String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
 exports.getAllUsers = async (req, res) => {
     try {
         const filter = {};
@@ -66,7 +74,7 @@ exports.createUser = async (req, res) => {
             await sendEmail(
                 normalizedEmail,
                 'QuickServices: Your account is ready',
-                `<p>Hello ${user.username},</p><p>An account has been created for you on QuickServices Kashmir.</p><p>Email: <b>${user.email}</b><br/>Temporary password: <b>${tempPassword}</b></p><p>Please sign in and reset your password from the login page.</p>`,
+                `<p>Hello ${escapeHtml(user.username)},</p><p>An account has been created for you on QuickServices Kashmir.</p><p>Email: <b>${escapeHtml(user.email)}</b><br/>Temporary password: <b>${escapeHtml(tempPassword)}</b></p><p>Please sign in and reset your password from the login page.</p>`,
                 `Your QuickServices account is ready. Temporary password: ${tempPassword}`
             );
             emailSent = true;
@@ -74,7 +82,7 @@ exports.createUser = async (req, res) => {
             console.error('ADMIN CREATE USER EMAIL ERROR:', emailError?.message || emailError);
         }
 
-        const { password: _pw, ...safeUser } = user.toObject();
+        const { password: _pw, otp: _otp, otpExpiry: _otpExp, pendingEmailOtp: _pOtp, pendingEmailOtpExpiry: _pExp, ...safeUser } = user.toObject();
         return res.status(201).json({
             success: true,
             message: emailSent ? 'User created and credentials emailed.' : 'User created. Share the temporary password below.',
@@ -107,7 +115,8 @@ exports.updateUserDetails = async (req, res) => {
         }
 
         await user.save();
-        res.json({ success: true, message: 'User details updated', user });
+        const { password: _pw, otp: _otp, otpExpiry: _otpExp, pendingEmailOtp: _pOtp, pendingEmailOtpExpiry: _pExp, ...safeUser } = user.toObject();
+        res.json({ success: true, message: 'User details updated', user: safeUser });
     } catch (error) {
         console.error(error);
         res.status(500).json({ success: false, message: error.message });
@@ -572,8 +581,8 @@ exports.approveProvider = async (req, res) => {
                     recipient,
                     "QuickServices: Your Service Provider Account Has Been Approved!",
                     `<div style="font-family: sans-serif; max-width: 600px; margin: auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 16px; background: #ffffff;">
-                        <h2 style="color: #0f62c9; margin-top: 0;">Congratulations, ${provider.name}!</h2>
-                        <p style="font-size: 15px; color: #334155; line-height: 1.6;">Your Service Provider registration for <strong>${provider.category}</strong> has been <strong>APPROVED</strong> by QuickServices Admin.</p>
+                        <h2 style="color: #0f62c9; margin-top: 0;">Congratulations, ${escapeHtml(provider.name)}!</h2>
+                        <p style="font-size: 15px; color: #334155; line-height: 1.6;">Your Service Provider registration for <strong>${escapeHtml(provider.category)}</strong> has been <strong>APPROVED</strong> by QuickServices Admin.</p>
                         <p style="font-size: 14px; color: #475569; line-height: 1.6;">You can now log in to your account and access your dedicated <strong>Provider Dashboard</strong> to manage your services, add pricing, and receive live customer bookings.</p>
                         <div style="margin: 28px 0; text-align: center;">
                             <a href="${process.env.FRONTEND_URL || 'https://quick-services-indol.vercel.app'}/login" style="background: linear-gradient(135deg, #0f62c9, #ff8a3d); color: #ffffff; padding: 14px 28px; text-decoration: none; border-radius: 9999px; font-weight: bold; font-size: 14px; display: inline-block;">
@@ -616,6 +625,26 @@ exports.rejectProvider = async (req, res) => {
         await provider.save();
 
         res.json({ success: true, message: 'Provider unapproved/rejected', provider });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// ===================== ADMIN: DELETE PROVIDER =====================
+exports.deleteProvider = async (req, res) => {
+    try {
+        const { providerId } = req.params;
+
+        const provider = await Provider.findById(providerId);
+        if (!provider) {
+            return res.status(404).json({ success: false, message: 'Provider not found' });
+        }
+
+        await ProviderService.deleteMany({ providerId: provider._id });
+        await Provider.deleteOne({ _id: provider._id });
+
+        res.json({ success: true, message: 'Provider deleted successfully' });
     } catch (error) {
         console.error(error);
         res.status(500).json({ success: false, message: error.message });

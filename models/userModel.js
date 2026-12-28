@@ -63,12 +63,14 @@ const userSchema = new mongoose.Schema(
 
     otp: { type: String },
     otpExpiry: { type: Date },
+    otpAttempts: { type: Number, default: 0 },
     isVerified: { type: Boolean, default: false },
 
     // Email change verification fields
     pendingEmail: { type: String, default: null },      // new email waiting for OTP confirm
     pendingEmailOtp: { type: String, default: null },   // OTP sent to new email
     pendingEmailOtpExpiry: { type: Date, default: null },
+    pendingEmailOtpAttempts: { type: Number, default: 0 },
   },
   { timestamps: true }
 );
