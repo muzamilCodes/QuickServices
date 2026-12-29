@@ -431,8 +431,8 @@ function BookingPageContent() {
   }
 
   return (
-    <div className="min-h-screen px-4 py-8 sm:px-6 lg:px-8 transition-colors">
-      <div className="mx-auto max-w-6xl mb-4">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip px-4 py-8 sm:px-6 lg:px-8 transition-colors">
+      <div className="mx-auto max-w-6xl mb-4 min-w-0">
         <Breadcrumbs
           items={[
             { name: 'Services', href: '/services' },
@@ -441,11 +441,11 @@ function BookingPageContent() {
         />
       </div>
 
-      <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[0.95fr_1.05fr] items-start">
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-8 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] items-start">
         {/* Left Column: Service Details & Provider Card */}
-        <div className="space-y-6">
+        <div className="w-full min-w-0 space-y-6">
           {/* Main Service Overview Card */}
-          <section className="rounded-[30px] border border-slate-800 bg-slate-950 p-7 text-white shadow-2xl shadow-slate-900/40 relative overflow-hidden">
+          <section className="min-w-0 rounded-[30px] border border-slate-800 bg-slate-950 p-5 sm:p-7 text-white shadow-2xl shadow-slate-900/40 relative overflow-hidden">
             <div className="absolute -right-8 -top-8 h-40 w-40 rounded-full bg-blue-600/10 blur-3xl pointer-events-none" />
 
             <div className="flex items-center justify-between gap-4">
@@ -468,8 +468,8 @@ function BookingPageContent() {
             </p>
 
             {/* Quick Metrics Grid */}
-            <div className="mt-6 grid grid-cols-3 gap-2.5">
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center sm:text-left">
+            <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-3 text-center sm:text-left">
                 {serviceData?.rating ? (
                   <>
                     <Star className="h-4 w-4 fill-amber-300 text-amber-300 mx-auto sm:mx-0" />
@@ -485,7 +485,7 @@ function BookingPageContent() {
                 )}
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center sm:text-left">
+              <div className="min-w-0 rounded-2xl border border-white/10 bg-white/5 p-3 text-center sm:text-left">
                 <IndianRupee className="h-4 w-4 text-emerald-300 mx-auto sm:mx-0" />
                 <p className="mt-1.5 text-base font-black font-mono">
                   ₹{isHourly ? hourlyRate : (serviceData?.basePrice || 499)}
@@ -495,7 +495,7 @@ function BookingPageContent() {
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-white/10 bg-white/5 p-3 text-center sm:text-left">
+              <div className="col-span-2 sm:col-span-1 min-w-0 rounded-2xl border border-white/10 bg-white/5 p-3 text-center sm:text-left">
                 <Clock3 className="h-4 w-4 text-blue-300 mx-auto sm:mx-0" />
                 <p className="mt-1.5 text-xs font-black truncate">
                   {availabilityData?.estimatedArrival || '30 - 45 min'}
@@ -533,8 +533,8 @@ function BookingPageContent() {
         </div>
 
         {/* Right Column: Customer Details, Location Picker, and Checkout Form */}
-        <div>
-          <section className="rounded-[30px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-7 sm:p-8 shadow-xl shadow-slate-100 dark:shadow-black/50 space-y-6">
+        <div className="w-full min-w-0">
+          <section className="min-w-0 rounded-[30px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-5 sm:p-8 shadow-xl shadow-slate-100 dark:shadow-black/50 space-y-6">
             <div>
               <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
                 Book Your Doorstep Specialist

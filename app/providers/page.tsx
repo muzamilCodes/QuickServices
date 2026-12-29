@@ -22,8 +22,8 @@ export default function ProvidersPage() {
   return (
     <div className="min-h-screen px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
-        <section className="grid gap-10 rounded-[32px] bg-white/90 p-8 shadow-2xl shadow-slate-100 md:p-12 lg:grid-cols-[1fr_0.9fr] lg:items-center">
-          <div>
+        <section className="grid grid-cols-1 gap-10 rounded-[32px] bg-white/90 p-5 sm:p-8 shadow-2xl shadow-slate-100 md:p-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:items-center">
+          <div className="min-w-0">
             <div className="inline-flex items-center gap-2 rounded-full bg-slate-950 px-4 py-2 text-sm text-white">
               <BriefcaseBusiness className="h-4 w-4 text-orange-300" />
               Become a provider
@@ -52,7 +52,7 @@ export default function ProvidersPage() {
             </div>
           </div>
 
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             {steps.map((step, index) => (
               <div key={step.title} className="flex gap-4 rounded-[24px] border border-black/5 bg-slate-50 p-5">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white font-semibold text-slate-950 shadow-sm">

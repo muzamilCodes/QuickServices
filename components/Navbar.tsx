@@ -117,34 +117,34 @@ export default function Navbar() {
               : 'bg-white/90 border-b border-slate-200/60 backdrop-blur-lg'
         }`}
       >
-        <div className="mx-auto flex h-16 lg:h-[72px] max-w-7xl items-center justify-between gap-2 sm:gap-4 px-3 sm:px-6 lg:px-8">
+        <div className="mx-auto flex h-16 lg:h-[72px] max-w-7xl items-center justify-between gap-1.5 sm:gap-4 px-2.5 sm:px-6 lg:px-8">
           {/* ================= 1. Left: Mobile Menu + Brand Logo ================= */}
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
+          <div className="flex flex-1 lg:flex-none items-center gap-1.5 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((curr) => !curr)}
               aria-label="Toggle navigation menu"
               aria-expanded={mobileMenuOpen}
-              className={`flex lg:hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition active:scale-95 ${
+              className={`flex lg:hidden h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl border transition active:scale-95 ${
                 isDark
                   ? 'border-white/12 bg-white/6 text-slate-200 hover:bg-white/12'
                   : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
               }`}
             >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {mobileMenuOpen ? <X className="h-4.5 w-4.5 sm:h-5 sm:w-5" /> : <Menu className="h-4.5 w-4.5 sm:h-5 sm:w-5" />}
             </button>
 
             <Link
               href="/"
               onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-2 sm:gap-2.5 group min-w-0"
+              className="flex items-center gap-1.5 sm:gap-2.5 group min-w-0"
             >
-              <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] text-white shadow-md shadow-blue-500/25 transition-transform duration-200 group-hover:scale-105">
-                <BriefcaseBusiness className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
+              <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl sm:rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] text-white shadow-md shadow-blue-500/25 transition-transform duration-200 group-hover:scale-105">
+                <BriefcaseBusiness className="h-4 w-4 sm:h-5 sm:w-5" />
               </div>
               <div className="flex flex-col min-w-0">
                 <span
-                  className={`text-base sm:text-lg font-black tracking-tight leading-none truncate ${
+                  className={`text-sm sm:text-lg font-black tracking-tight leading-none truncate ${
                     isDark ? 'text-white' : 'text-slate-900'
                   }`}
                 >
@@ -356,29 +356,29 @@ export default function Navbar() {
           </div>
 
           {/* ================= 4. Mobile / Tablet Right Actions ================= */}
-          <div className="flex items-center gap-1.5 sm:gap-2 lg:hidden shrink-0">
-            <InstallAppButton variant="mobile-icon" className="h-9 rounded-xl" />
-            <ThemeToggle />
+          <div className="flex items-center gap-1 sm:gap-2 lg:hidden shrink-0">
+            <InstallAppButton variant="mobile-icon" className="!h-8 !w-8 sm:!h-9 sm:!w-auto !px-0 sm:!px-2.5 !rounded-xl" />
+            <ThemeToggle className="!h-8 !w-8 sm:!h-9 sm:!w-9" />
             {isAuthenticated ? (
               <>
                 <NotificationBell />
                 <Link
                   href={workspaceHref}
                   aria-label={workspaceLabel}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full ring-2 ring-blue-500/20 overflow-hidden"
+                  className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full ring-2 ring-blue-500/20 overflow-hidden"
                 >
                   <UserAvatar
                     src={user?.profilePic}
                     name={user?.username || 'Account'}
                     size={36}
-                    className="h-9 w-9 rounded-full"
+                    className="h-8 w-8 sm:h-9 sm:w-9 rounded-full"
                   />
                 </Link>
               </>
             ) : (
               <Link
                 href="/login"
-                className="inline-flex h-9 items-center rounded-xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-3 text-xs font-extrabold text-white shadow-sm whitespace-nowrap active:scale-95 transition"
+                className="inline-flex h-8 sm:h-9 items-center rounded-xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-2.5 sm:px-3 text-xs font-extrabold text-white shadow-sm whitespace-nowrap active:scale-95 transition"
               >
                 Login
               </Link>
@@ -500,6 +500,19 @@ export default function Navbar() {
                   <BriefcaseBusiness className="h-4.5 w-4.5 text-[#ff8a3d] shrink-0" />
                   <span>Book a Service</span>
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    window.dispatchEvent(new CustomEvent('qs:open-assistant'));
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-bold transition text-left ${
+                    isDark ? 'text-slate-200 hover:bg-white/6' : 'text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <Sparkles className="h-4.5 w-4.5 text-[#0f62c9] dark:text-[#4f9cff] shrink-0" />
+                  <span>Ask Assistant (Voice &amp; Chat)</span>
+                </button>
                 {isAuthenticated && !isAdmin && !isPro && (
                   <Link
                     href="/dashboard/history"

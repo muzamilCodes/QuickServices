@@ -111,9 +111,9 @@ export default async function ServiceDetailPage({ params }: { params: Promise<Pa
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-8">
         <Breadcrumbs items={[{ name: 'Services', href: '/services' }, { name: service.name }]} />
 
-        <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
           {/* Main column */}
-          <div className="space-y-8">
+          <div className="min-w-0 space-y-8">
             <div className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200">
               <div className="relative h-56 sm:h-72 w-full">
                 <Image
@@ -229,7 +229,7 @@ export default async function ServiceDetailPage({ params }: { params: Promise<Pa
           </div>
 
           {/* Sticky booking card */}
-          <aside className="lg:sticky lg:top-24 h-fit space-y-3 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+          <aside className="min-w-0 lg:sticky lg:top-24 h-fit space-y-3 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
             <div className="flex items-end gap-1">
               <IndianRupee className="mb-1 h-5 w-5 text-slate-900" />
               <span className="text-3xl font-extrabold text-slate-950">{service.numericPrice}</span>

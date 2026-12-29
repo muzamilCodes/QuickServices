@@ -125,24 +125,24 @@ export default function HomePage() {
   };
 
   return (
-    <div className="overflow-x-clip bg-[var(--background)] transition-colors duration-200">
+    <div className="w-full max-w-full overflow-x-clip bg-[var(--background)] transition-colors duration-200">
       {/* =========================================================================
           SECTION 1: HERO (MOBILE-FIRST, FAST ACTION & SEARCH)
       ========================================================================= */}
-      <section className="relative overflow-hidden pt-4 pb-10 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
+      <section className="relative w-full max-w-full overflow-hidden pt-4 pb-10 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
         {/* Ambient Brand Gradients */}
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(15,98,201,0.16),transparent_38%),radial-gradient(circle_at_85%_15%,rgba(255,138,61,0.14),transparent_34%)]" />
 
-        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
+        <div className="relative mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-12">
             {/* Left Column: Value Prop + Search + Quick Chips */}
-            <div className="space-y-4 sm:space-y-6 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-50/90 px-3.5 py-1.5 text-[11px] sm:text-xs font-bold text-[#0f62c9] shadow-xs backdrop-blur dark:bg-blue-950/50 dark:text-[#60a5fa] dark:border-blue-500/30">
+            <div className="w-full min-w-0 space-y-4 sm:space-y-6 text-center lg:text-left">
+              <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-blue-500/25 bg-blue-50/90 px-3.5 py-1.5 text-[11px] sm:text-xs font-bold leading-snug text-[#0f62c9] shadow-xs backdrop-blur dark:bg-blue-950/50 dark:text-[#60a5fa] dark:border-blue-500/30">
                 <Sparkles className="h-3.5 w-3.5 text-[#ff8a3d] shrink-0" />
                 <span>Verified Home &amp; Office Services Across Kashmir</span>
               </div>
 
-              <h1 className="mx-auto lg:mx-0 max-w-3xl text-3xl sm:text-5xl lg:text-[54px] font-black leading-[1.1] tracking-tight text-slate-900 dark:text-white">
+              <h1 className="mx-auto lg:mx-0 max-w-3xl text-[28px] sm:text-5xl lg:text-[54px] font-black leading-[1.12] tracking-tight text-slate-900 dark:text-white">
                 Trusted local experts at your door in{' '}
                 <span className="bg-[linear-gradient(135deg,#0f62c9,#2563eb,#ff8a3d)] bg-clip-text text-transparent">
                   30 minutes.
@@ -157,7 +157,7 @@ export default function HomePage() {
               {/* Quick Search Bar */}
               <form
                 onSubmit={handleHeroSearch}
-                className="mx-auto lg:mx-0 flex max-w-xl items-center gap-2 rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#161b22] p-1.5 shadow-lg shadow-slate-900/5 focus-within:border-[#0f62c9] transition"
+                className="mx-auto lg:mx-0 flex w-full min-w-0 max-w-xl items-center gap-2 rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#161b22] p-1.5 shadow-lg shadow-slate-900/5 focus-within:border-[#0f62c9] transition"
               >
                 <Search className="ml-2.5 h-4 w-4 sm:h-5 sm:w-5 text-slate-400 shrink-0" />
                 <input
@@ -171,7 +171,7 @@ export default function HomePage() {
                 />
                 <button
                   type="submit"
-                  className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-sm hover:opacity-95 active:scale-95 transition"
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-3.5 sm:px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-sm hover:opacity-95 active:scale-95 transition"
                 >
                   <span>Find Pro</span>
                   <ArrowRight className="h-3.5 w-3.5 hidden sm:inline" />
@@ -179,7 +179,7 @@ export default function HomePage() {
               </form>
 
               {/* Swipeable Quick Category Chips (Mobile-First) */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap justify-start lg:justify-start">
+              <div className="flex w-full max-w-full min-w-0 items-center gap-2 overflow-x-auto pb-1 no-scrollbar sm:flex-wrap justify-start lg:justify-start">
                 {chipServices.map((chip) => (
                   <button
                     key={chip.id}
@@ -197,14 +197,14 @@ export default function HomePage() {
               </div>
 
               {/* Hero CTAs */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-2.5 pt-1">
+              <div className="flex w-full min-w-0 flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => router.push('/services')}
-                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-7 py-3.5 text-sm sm:text-base font-extrabold text-white shadow-xl shadow-blue-500/25 transition hover:opacity-95 active:scale-95"
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-6 sm:px-7 py-3.5 text-sm sm:text-base font-extrabold text-white shadow-xl shadow-blue-500/25 transition hover:opacity-95 active:scale-95"
                 >
                   <span>Book a Verified Service</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-4 w-4 shrink-0" />
                 </button>
                 <button
                   type="button"
@@ -215,7 +215,7 @@ export default function HomePage() {
                   className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] px-6 py-3.5 text-sm font-bold text-slate-700 dark:text-slate-200 shadow-xs transition hover:bg-slate-50 dark:hover:bg-white/6 active:scale-95"
                 >
                   <span>Explore 20+ Services</span>
-                  <ChevronDown className="h-4 w-4 text-slate-400" />
+                  <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
                 </button>
               </div>
 
@@ -234,17 +234,17 @@ export default function HomePage() {
             </div>
 
             {/* Right Column: Interactive Instant Booking Card */}
-            <div className="flex justify-center lg:justify-end">
-              <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 dark:border-white/12 bg-white/95 dark:bg-[#161b22]/95 shadow-2xl shadow-slate-900/10 dark:shadow-black/60 backdrop-blur-md">
+            <div className="flex w-full min-w-0 justify-center lg:justify-end">
+              <div className="relative w-full min-w-0 max-w-md overflow-hidden rounded-3xl border border-slate-200 dark:border-white/12 bg-white/95 dark:bg-[#161b22]/95 shadow-2xl shadow-slate-900/10 dark:shadow-black/60 backdrop-blur-md">
                 <div className="h-1.5 w-full bg-[linear-gradient(90deg,#0f62c9,#2563eb,#ff8a3d)]" />
 
-                <div className="p-5 sm:p-6 space-y-4">
+                <div className="p-4 sm:p-6 space-y-4">
                   {/* Card Header */}
-                  <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 dark:border-white/8">
-                    <div>
+                  <div className="flex items-start justify-between gap-2 pb-3.5 border-b border-slate-100 dark:border-white/8">
+                    <div className="min-w-0">
                       <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                        <Zap className="h-4 w-4 text-[#ff8a3d]" />
-                        <span>Instant Doorstep Help</span>
+                        <Zap className="h-4 w-4 text-[#ff8a3d] shrink-0" />
+                        <span className="truncate">Instant Doorstep Help</span>
                       </h2>
                       <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         Available across Srinagar &amp; Kashmir Valley
@@ -272,7 +272,7 @@ export default function HomePage() {
                             key={s.id}
                             type="button"
                             onClick={() => setSelectedQuickService(s.id)}
-                            className={`flex flex-col items-start rounded-2xl border p-3 text-left transition-all ${
+                            className={`flex min-w-0 flex-col items-start rounded-2xl border p-3 text-left transition-all ${
                               isSelected
                                 ? 'border-[#0f62c9] bg-blue-50/80 dark:bg-blue-950/45 dark:border-[#4f9cff] ring-2 ring-[#0f62c9]/15'
                                 : 'border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.04] hover:border-slate-300 dark:hover:border-white/20'
@@ -281,12 +281,12 @@ export default function HomePage() {
                             <div className="flex w-full items-center justify-between">
                               <span className="text-xl">{s.icon}</span>
                               {isSelected && (
-                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0f62c9] text-white">
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0f62c9] text-white">
                                   <Check className="h-3 w-3" />
                                 </span>
                               )}
                             </div>
-                            <span className="mt-1.5 text-xs font-extrabold text-slate-900 dark:text-white">
+                            <span className="mt-1.5 w-full text-xs font-extrabold leading-tight text-slate-900 dark:text-white">
                               {s.name}
                             </span>
                             <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
@@ -353,13 +353,13 @@ export default function HomePage() {
           </div>
 
           {/* Service Areas Strip */}
-          <div className="mt-8 sm:mt-12 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-[#161b22]/80 px-4 py-3 backdrop-blur">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
+          <div className="mt-8 sm:mt-12 w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-[#161b22]/80 px-4 py-3 backdrop-blur">
+            <div className="flex min-w-0 flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
               <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-white shrink-0">
                 <MapPin className="h-4 w-4 text-[#ff8a3d]" />
                 <span>Active Areas:</span>
               </div>
-              <div className="flex items-center gap-2 overflow-x-auto pb-0.5 sm:pb-0 sm:flex-wrap">
+              <div className="flex w-full max-w-full min-w-0 items-center gap-2 overflow-x-auto pb-0.5 no-scrollbar sm:pb-0 sm:flex-wrap">
                 {serviceAreas.map((area) => (
                   <span
                     key={area}
@@ -409,7 +409,7 @@ export default function HomePage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-7">
             {/* Step 1 */}
-            <div className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 sm:p-7 shadow-lg shadow-slate-200/40 dark:shadow-none transition-all hover:-translate-y-1 hover:border-[#0f62c9] dark:hover:border-[#4f9cff] flex flex-col justify-between">
+            <div className="min-w-0 rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 sm:p-7 shadow-lg shadow-slate-200/40 dark:shadow-none transition-all hover:-translate-y-1 hover:border-[#0f62c9] dark:hover:border-[#4f9cff] flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#4f46e5)] text-white shadow-lg shadow-blue-500/25">
@@ -442,7 +442,7 @@ export default function HomePage() {
             </div>
 
             {/* Step 2 */}
-            <div className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 sm:p-7 shadow-lg shadow-slate-200/40 dark:shadow-none transition-all hover:-translate-y-1 hover:border-orange-400 flex flex-col justify-between">
+            <div className="min-w-0 rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 sm:p-7 shadow-lg shadow-slate-200/40 dark:shadow-none transition-all hover:-translate-y-1 hover:border-orange-400 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#f59e0b,#ea580c)] text-white shadow-lg shadow-orange-500/25">
@@ -475,7 +475,7 @@ export default function HomePage() {
             </div>
 
             {/* Step 3 */}
-            <div className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 sm:p-7 shadow-lg shadow-slate-200/40 dark:shadow-none transition-all hover:-translate-y-1 hover:border-emerald-400 flex flex-col justify-between">
+            <div className="min-w-0 rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 sm:p-7 shadow-lg shadow-slate-200/40 dark:shadow-none transition-all hover:-translate-y-1 hover:border-emerald-400 flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#10b981,#0d9488)] text-white shadow-lg shadow-emerald-500/25">
@@ -555,12 +555,12 @@ export default function HomePage() {
 
           <div className="grid grid-cols-1 md:grid-cols-6 gap-4 sm:gap-5">
             {/* Bento A: Live Tracking & Direct Call (Wide Dark Feature Card) */}
-            <div className="md:col-span-6 lg:col-span-4 relative overflow-hidden rounded-3xl bg-[linear-gradient(135deg,#0b192c_0%,#0f274a_60%,#12315f_100%)] p-6 sm:p-8 text-white shadow-xl border border-white/10">
+            <div className="min-w-0 md:col-span-6 lg:col-span-4 relative overflow-hidden rounded-3xl bg-[linear-gradient(135deg,#0b192c_0%,#0f274a_60%,#12315f_100%)] p-5 sm:p-8 text-white shadow-xl border border-white/10">
               <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-[#0f62c9]/30 blur-3xl" />
               <div className="pointer-events-none absolute -bottom-16 left-1/3 h-48 w-48 rounded-full bg-[#ff8a3d]/20 blur-3xl" />
 
               <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-                <div className="space-y-3 max-w-md">
+                <div className="min-w-0 space-y-3 max-w-md">
                   <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1 text-[11px] font-bold text-emerald-300">
                     <Radio className="h-3.5 w-3.5 animate-pulse" />
                     <span>Live GPS Radar</span>
@@ -611,7 +611,7 @@ export default function HomePage() {
             </div>
 
             {/* Bento B: Zero Advance Payment (Bold Highlight) */}
-            <div className="md:col-span-6 lg:col-span-2 relative overflow-hidden rounded-3xl bg-[linear-gradient(155deg,#0f62c9_0%,#2563eb_55%,#ff8a3d_130%)] p-6 sm:p-7 text-white shadow-xl flex flex-col justify-between">
+            <div className="min-w-0 md:col-span-6 lg:col-span-2 relative overflow-hidden rounded-3xl bg-[linear-gradient(155deg,#0f62c9_0%,#2563eb_55%,#ff8a3d_130%)] p-5 sm:p-7 text-white shadow-xl flex flex-col justify-between">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20 backdrop-blur">
                 <IndianRupee className="h-5 w-5" />
               </div>
@@ -625,7 +625,7 @@ export default function HomePage() {
             </div>
 
             {/* Bento C: Background Checked */}
-            <div className="md:col-span-3 lg:col-span-2 rounded-3xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b22] p-6 space-y-3 transition hover:-translate-y-0.5 hover:border-[#0f62c9]/40 hover:shadow-md">
+            <div className="min-w-0 md:col-span-3 lg:col-span-2 rounded-3xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b22] p-5 sm:p-6 space-y-3 transition hover:-translate-y-0.5 hover:border-[#0f62c9]/40 hover:shadow-md">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
                 <ShieldCheck className="h-5 w-5" />
               </div>
@@ -638,7 +638,7 @@ export default function HomePage() {
             </div>
 
             {/* Bento D: OTP Safety Gate */}
-            <div className="md:col-span-3 lg:col-span-2 rounded-3xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b22] p-6 space-y-3 transition hover:-translate-y-0.5 hover:border-[#0f62c9]/40 hover:shadow-md">
+            <div className="min-w-0 md:col-span-3 lg:col-span-2 rounded-3xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b22] p-5 sm:p-6 space-y-3 transition hover:-translate-y-0.5 hover:border-[#0f62c9]/40 hover:shadow-md">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-500/12 text-[#0f62c9] dark:text-[#60a5fa]">
                 <Lock className="h-5 w-5" />
               </div>
@@ -654,7 +654,7 @@ export default function HomePage() {
             </div>
 
             {/* Bento E: Local Support Desk */}
-            <div className="md:col-span-6 lg:col-span-2 rounded-3xl border border-orange-200/80 dark:border-orange-500/25 bg-[linear-gradient(155deg,#fff7ed_0%,#ffffff_100%)] dark:bg-none dark:bg-[#161b22] p-6 space-y-3 transition hover:-translate-y-0.5 hover:border-[#ff8a3d]/60 hover:shadow-md">
+            <div className="min-w-0 md:col-span-6 lg:col-span-2 rounded-3xl border border-orange-200/80 dark:border-orange-500/25 bg-[linear-gradient(155deg,#fff7ed_0%,#ffffff_100%)] dark:bg-none dark:bg-[#161b22] p-5 sm:p-6 space-y-3 transition hover:-translate-y-0.5 hover:border-[#ff8a3d]/60 hover:shadow-md">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-500/15 text-[#ea580c] dark:text-[#ff9f5a]">
                 <Headphones className="h-5 w-5" />
               </div>
@@ -684,9 +684,9 @@ export default function HomePage() {
         id="faqs"
         aria-labelledby="faq-heading"
       >
-        <div className="mx-auto max-w-6xl grid grid-cols-1 lg:grid-cols-[0.9fr_1.4fr] gap-8 lg:gap-12 items-start">
+        <div className="mx-auto max-w-6xl grid grid-cols-1 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)] gap-8 lg:gap-12 items-start">
           {/* Left Column: Heading + Quick Support Box */}
-          <div className="space-y-5 lg:sticky lg:top-24">
+          <div className="min-w-0 space-y-5 lg:sticky lg:top-24">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-500/10 px-3.5 py-1 text-[11px] font-black uppercase tracking-wider text-orange-600 dark:text-orange-400 border border-orange-500/20">
               <HelpCircle className="h-3.5 w-3.5" />
               <span>Help Center</span>
@@ -742,11 +742,22 @@ export default function HomePage() {
                 <span>Open Support Form</span>
                 <ArrowRight className="h-3.5 w-3.5 text-[#0f62c9] dark:text-[#60a5fa]" />
               </Link>
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new CustomEvent('qs:open-assistant'))}
+                className="flex w-full items-center justify-between gap-2 rounded-xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-3.5 py-2.5 text-left text-xs font-extrabold text-white shadow-sm hover:opacity-95 transition"
+              >
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">Ask Smart Assistant (Voice &amp; Chat)</span>
+                </span>
+                <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+              </button>
             </div>
           </div>
 
           {/* Right Column: Numbered Sleek Accordion */}
-          <div className="space-y-3">
+          <div className="min-w-0 space-y-3">
             {faqs.map((faq, index) => {
               const isOpen = openFaq === index;
               const num = String(index + 1).padStart(2, '0');
@@ -789,7 +800,7 @@ export default function HomePage() {
                   </button>
 
                   {isOpen && (
-                    <div className="px-4 pb-4 sm:px-5 sm:pb-5 pl-[3.6rem] sm:pl-[4.1rem] text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                    <div className="px-4 pb-4 sm:px-5 sm:pb-5 sm:pl-[4.1rem] text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                       <p>{faq.a}</p>
                     </div>
                   )}
@@ -810,9 +821,9 @@ export default function HomePage() {
         </div>
 
         <div className="relative mx-auto max-w-6xl space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_0.95fr] gap-5 sm:gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.95fr)] gap-5 sm:gap-6">
             {/* Left: Founder Promise Card */}
-            <div className="rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-md p-6 sm:p-8 flex flex-col justify-between gap-6">
+            <div className="min-w-0 rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-md p-5 sm:p-8 flex flex-col justify-between gap-6">
               <div className="space-y-4">
                 <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/12 px-3.5 py-1 text-[11px] font-bold text-emerald-300 border border-emerald-400/25">
                   <UserCheck className="h-3.5 w-3.5" />
@@ -857,7 +868,7 @@ export default function HomePage() {
             </div>
 
             {/* Right: Install QuickServices App Showcase Card (PWA) */}
-            <div className="relative overflow-hidden rounded-3xl bg-[linear-gradient(145deg,#0f62c9_0%,#1d4ed8_50%,#ff8a3d_130%)] p-6 sm:p-8 shadow-2xl flex flex-col justify-between gap-6">
+            <div className="min-w-0 relative overflow-hidden rounded-3xl bg-[linear-gradient(145deg,#0f62c9_0%,#1d4ed8_50%,#ff8a3d_130%)] p-5 sm:p-8 shadow-2xl flex flex-col justify-between gap-6">
               <div className="space-y-4">
                 <div className="flex items-center gap-3.5">
                   <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl shadow-xl ring-2 ring-white/30 bg-black">
@@ -920,12 +931,12 @@ export default function HomePage() {
           </div>
 
           {/* Bottom Dual CTA Bar */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-3xl border border-white/10 bg-white/[0.04] px-6 py-5 sm:px-8 sm:py-6">
-            <div className="flex items-start sm:items-center gap-3.5">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-3xl border border-white/10 bg-white/[0.04] px-5 py-5 sm:px-8 sm:py-6">
+            <div className="flex min-w-0 items-start sm:items-center gap-3.5">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] text-white shadow-md">
                 <BriefcaseBusiness className="h-5 w-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h3 className="text-base sm:text-lg font-black text-white leading-snug">
                   Need a trusted pro today — or ready to earn with us?
                 </h3>

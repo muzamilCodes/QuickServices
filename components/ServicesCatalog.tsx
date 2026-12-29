@@ -373,7 +373,7 @@ export default function ServicesCatalog({
           {/* =========================================================================
               LEFT SIDEBAR: EXPANDED & BOLDER FILTER
           ========================================================================= */}
-          <aside className={`lg:col-span-3 space-y-6 ${mobileFilterOpen ? 'block' : 'hidden lg:block'} lg:sticky lg:top-24`}>
+          <aside className={`min-w-0 lg:col-span-3 space-y-6 ${mobileFilterOpen ? 'block' : 'hidden lg:block'} lg:sticky lg:top-24`}>
             <div className="rounded-3xl border border-slate-200 dark:border-white/8 p-6 sm:p-7 shadow-sm space-y-6 bg-white dark:bg-[#161b22]">
               
               {/* Filter Header & Reset */}
@@ -571,7 +571,7 @@ export default function ServicesCatalog({
           {/* =========================================================================
               RIGHT MAIN AREA: SERVICE CARDS SIDE-BY-SIDE WITH FILTER
           ========================================================================= */}
-          <div className="lg:col-span-9 space-y-6">
+          <div className="min-w-0 lg:col-span-9 space-y-6">
             
             {/* Top Search & Sort Row */}
             <div className="flex flex-col sm:flex-row items-center gap-4 justify-between p-4 rounded-3xl border border-slate-200 dark:border-white/8 shadow-sm bg-white dark:bg-[#161b22]">

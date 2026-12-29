@@ -109,6 +109,8 @@ html.dark,
 
 html {
   scroll-behavior: smooth;
+  width: 100%;
+  max-width: 100%;
   overflow-x: clip;
 }
 
@@ -132,7 +134,9 @@ html {
 /* Original Warm Body Background */
 body {
   margin: 0;
-  min-width: 320px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: clip;
   background:
     radial-gradient(circle at top left, rgba(255, 184, 120, 0.18), transparent 28%),

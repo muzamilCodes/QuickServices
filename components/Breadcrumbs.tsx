@@ -38,8 +38,8 @@ export default function Breadcrumbs({ items }: BreadcrumbsProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbListSchema) }}
       />
-      <nav aria-label="Breadcrumb" className="my-3 flex items-center text-xs text-slate-500 font-medium">
-        <ol className="inline-flex items-center space-x-1 sm:space-x-2">
+      <nav aria-label="Breadcrumb" className="my-3 flex min-w-0 items-center text-xs text-slate-500 font-medium">
+        <ol className="flex flex-wrap items-center gap-y-1 gap-x-1 sm:gap-x-2 min-w-0">
           <li className="inline-flex items-center">
             <Link
               href="/"

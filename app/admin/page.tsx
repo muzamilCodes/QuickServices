@@ -367,8 +367,8 @@ export default function AdminPage() {
           </div>
         )}
 
-        <section className="mt-8 grid gap-6 xl:grid-cols-[1.25fr_0.75fr]">
-          <div className="rounded-[28px] bg-white/90 p-6 shadow-xl shadow-slate-100">
+        <section className="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
+          <div className="min-w-0 rounded-[28px] bg-white/90 p-5 sm:p-6 shadow-xl shadow-slate-100">
             <h2 className="text-2xl font-semibold text-slate-950">Recent bookings</h2>
             <div className="mt-5 space-y-4">
               {bookings.length === 0 ? (

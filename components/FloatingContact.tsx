@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { MessageCircle, Phone, X } from 'lucide-react';
+import { MessageCircle, Phone, Sparkles, X } from 'lucide-react';
 import { usePwa } from '@/components/PwaProvider';
 
 const PHONE_TEL = '+919682645127';
@@ -40,10 +40,21 @@ export default function FloatingContact() {
 
       <button
         type="button"
+        onClick={() => window.dispatchEvent(new CustomEvent('qs:open-assistant'))}
+        aria-label="Open QuickServices Voice & Chat Assistant"
+        title="Ask QuickServices Assistant"
+        className="flex h-11 items-center gap-1.5 rounded-full bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-3.5 text-xs font-extrabold text-white shadow-lg shadow-blue-500/30 transition hover:opacity-95 active:scale-95"
+      >
+        <Sparkles className="h-4 w-4 shrink-0" />
+        <span className="hidden sm:inline whitespace-nowrap">Ask AI</span>
+      </button>
+
+      <button
+        type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? 'Close contact options' : 'Open contact options'}
         aria-expanded={open}
-        className="flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-xl shadow-emerald-500/30 transition hover:brightness-95 active:scale-95"
+        className="flex h-13 w-13 sm:h-14 sm:w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-xl shadow-emerald-500/30 transition hover:brightness-95 active:scale-95"
       >
         {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
       </button>

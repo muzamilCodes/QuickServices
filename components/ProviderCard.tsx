@@ -84,10 +84,10 @@ export default function ProviderCard({
   });
 
   return (
-    <div className="rounded-[28px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-6 shadow-xl shadow-slate-100 dark:shadow-black/40 space-y-5 transition">
+    <div className="w-full max-w-full min-w-0 overflow-hidden rounded-[28px] border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 p-4 sm:p-6 shadow-xl shadow-slate-100 dark:shadow-black/40 space-y-5 transition">
       {/* Header with Provider Info */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800 pb-5">
-        <div className="flex items-center gap-3.5">
+        <div className="flex w-full min-w-0 items-center gap-3.5">
           <div className="relative h-14 w-14 shrink-0">
             <UserAvatar
               src={provider?.profilePicture}
@@ -96,18 +96,18 @@ export default function ProviderCard({
               rounded="rounded-2xl"
             />
           </div>
-          <div>
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white truncate">
                 {provider?.name || 'Verified QuickServices Specialist'}
               </h3>
               {provider?.isApproved && (
-                <span title="Verified Professional" className="inline-flex">
+                <span title="Verified Professional" className="inline-flex shrink-0">
                   <ShieldCheck className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
               {provider?.qualifications || 'Doorstep Service Technician'} · {provider?.serviceArea || 'Kashmir'}
             </p>
             <div className="mt-1 flex items-center gap-2 text-xs">
@@ -155,26 +155,26 @@ export default function ProviderCard({
       {isAvailable && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-2.5">
+            <div className="min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-2.5">
               <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Estimated Arrival</span>
               <span className="font-extrabold text-slate-900 dark:text-white mt-0.5 block">{availability?.estimatedArrival || '30 - 45 mins'}</span>
             </div>
-            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-2.5">
+            <div className="min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-2.5">
               <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Operating Hours</span>
-              <span className="font-extrabold text-slate-900 dark:text-white mt-0.5 block">{availability?.workingHours || '08:00 AM - 08:00 PM'}</span>
+              <span className="font-extrabold text-slate-900 dark:text-white mt-0.5 block break-words">{availability?.workingHours || '08:00 AM - 08:00 PM'}</span>
             </div>
-            <div className="col-span-2 sm:col-span-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-2.5">
+            <div className="col-span-2 sm:col-span-1 min-w-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 p-2.5">
               <span className="text-[10px] text-slate-400 dark:text-slate-500 uppercase tracking-wider block">Service Area</span>
-              <span className="font-extrabold text-slate-900 dark:text-white mt-0.5 block truncate">{provider?.serviceArea || 'Kashmir Doorstep'}</span>
+              <span className="font-extrabold text-slate-900 dark:text-white mt-0.5 block break-words">{provider?.serviceArea || 'Kashmir Doorstep'}</span>
             </div>
           </div>
 
           {/* Date Selector Pills */}
-          <div>
+          <div className="w-full min-w-0">
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
               Select Booking Date
             </label>
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            <div className="flex w-full max-w-full min-w-0 items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
               {dateOptions.map(opt => (
                 <button
                   key={opt.iso}
@@ -282,7 +282,7 @@ export default function ProviderCard({
               </div>
 
               {/* Date Selector */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+              <div className="flex w-full max-w-full min-w-0 items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
                 {dateOptions.map(opt => (
                   <button
                     key={opt.iso}

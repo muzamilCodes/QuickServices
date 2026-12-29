@@ -8,6 +8,7 @@ import Footer from '@/components/Footer';
 import CookieConsent from '@/components/CookieConsent';
 import FloatingContact from '@/components/FloatingContact';
 import MobileBottomNav from '@/components/MobileBottomNav';
+import QuickServicesAssistant from '@/components/QuickServicesAssistant';
 import { PwaProvider } from '@/components/PwaProvider';
 import { useAuthStore } from '@/store/authStore';
 
@@ -73,9 +74,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <PwaProvider>
       {!hideChrome && <Navbar />}
-      <main className={hideChrome ? '' : 'pt-16 lg:pt-[72px]'}>{children}</main>
+      <main className={hideChrome ? 'w-full max-w-full min-w-0 overflow-x-clip' : 'w-full max-w-full min-w-0 overflow-x-clip pt-16 lg:pt-[72px]'}>{children}</main>
       {!hideChrome && <Footer />}
       {showFloatingContact && <FloatingContact />}
+      <QuickServicesAssistant />
       <MobileBottomNav />
       <CookieConsent />
       <Toaster position="top-right" />

@@ -195,7 +195,7 @@ function ContactPageInner() {
                     <Icon className="h-5 w-5" />
                   </div>
                   <h3 className="mt-4 text-base font-bold text-slate-900">{title}</h3>
-                  <p className="mt-1 text-sm font-semibold text-slate-700">{value}</p>
+                  <p className="mt-1 text-sm font-semibold text-slate-700 break-words">{value}</p>
                   <p className="mt-1 text-xs leading-5 text-slate-400">{text}</p>
                 </Wrapper>
               );
@@ -207,10 +207,10 @@ function ContactPageInner() {
       {/* ── Main Form + Info ── */}
       <section className="px-4 pb-20 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
-          <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
 
             {/* Left info panel */}
-            <div className="rounded-3xl bg-gradient-to-br from-slate-900 to-blue-950 p-8 text-white shadow-2xl md:p-10">
+            <div className="min-w-0 rounded-3xl bg-gradient-to-br from-slate-900 to-blue-950 p-5 sm:p-8 text-white shadow-2xl md:p-10">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm text-orange-300">
                 <Sparkles className="h-4 w-4" />
                 Quick Response Guaranteed
@@ -233,9 +233,9 @@ function ContactPageInner() {
                 </div>
                 <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
                   <Mail className="mt-0.5 h-5 w-5 shrink-0 text-orange-300" />
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-sm font-semibold">Email us</p>
-                    <a href="mailto:Quickservices114@gmail.com" className="text-sm text-slate-300 hover:text-white hover:underline">Quickservices114@gmail.com</a>
+                    <a href="mailto:Quickservices114@gmail.com" className="text-sm text-slate-300 hover:text-white hover:underline break-all">Quickservices114@gmail.com</a>
                   </div>
                 </div>
                 <div className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -260,7 +260,7 @@ function ContactPageInner() {
             </div>
 
             {/* Right form panel */}
-            <div className="rounded-3xl border border-slate-100 bg-white p-8 shadow-sm md:p-10">
+            <div className="min-w-0 rounded-3xl border border-slate-100 bg-white p-5 sm:p-8 shadow-sm md:p-10">
               {submitted ? (
                 /* Success state */
                 <div className="flex h-full flex-col items-center justify-center py-12 text-center">
