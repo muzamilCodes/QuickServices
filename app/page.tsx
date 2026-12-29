@@ -1,47 +1,53 @@
 'use client';
 
-import { useState } from 'react';
+import { FormEvent, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { 
-  ArrowRight, 
+import Link from 'next/link';
+import Image from 'next/image';
+import {
+  ArrowRight,
+  Award,
+  BriefcaseBusiness,
   Calendar,
+  Check,
   CheckCircle2,
   ChevronDown,
-  CircleCheckBig, 
-  Clock3, 
+  Clock3,
+  Download,
+  Headphones,
   HelpCircle,
-  MapPin,
-  Phone,
-  ShieldCheck, 
-  Sparkles, 
-  UserCheck,
-  Search,
+  IndianRupee,
   LocateFixed,
+  Lock,
+  MapPin,
+  MessageCircle,
+  Minus,
+  Phone,
+  PhoneCall,
+  Plus,
+  Radio,
+  Search,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  UserCheck,
   Zap,
-  Check,
-  Award
 } from 'lucide-react';
 import ServicesCatalog from '@/components/ServicesCatalog';
 import { allServices, servicesById } from '@/lib/services';
 
 const MIN_SERVICE_PRICE = Math.min(...allServices.map((s) => s.numericPrice));
 
-const trustSignals = [
-  { 
-    icon: Clock3, 
-    title: '30-Minute Dispatch', 
-    description: 'Fast confirmations built for same-day urgent doorstep assistance across Srinagar and Kashmir Valley.' 
-  },
-  { 
-    icon: ShieldCheck, 
-    title: 'Background-Checked Specialists', 
-    description: 'Every professional undergoes identity verification, background screening, and hands-on skill evaluation.' 
-  },
-  { 
-    icon: CircleCheckBig, 
-    title: 'Transparent Pricing & Follow-up', 
-    description: 'Upfront rates quoted before every visit — no hidden charges. You pay only after the job is done.' 
-  },
+const serviceAreas = [
+  'Srinagar',
+  'Handwara',
+  'Kupwara',
+  'Baramulla',
+  'Sopore',
+  'Budgam',
+  'Anantnag',
+  'Pulwama',
+  'Ganderbal',
 ];
 
 const faqs = [
@@ -75,6 +81,7 @@ export default function HomePage() {
   const router = useRouter();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [selectedQuickService, setSelectedQuickService] = useState('plumber');
+  const [heroQuery, setHeroQuery] = useState('');
 
   // Prices always come from the single services data source — never hardcoded
   const quickServices = [
@@ -87,43 +94,114 @@ export default function HomePage() {
     price: `From ₹${servicesById[s.id]?.numericPrice ?? '—'}`,
   }));
 
+  const chipServices = [
+    { id: 'plumber', label: 'Plumber', icon: '🔧' },
+    { id: 'electrician', label: 'Electrician', icon: '⚡' },
+    { id: 'cleaner', label: 'Cleaning', icon: '🧹' },
+    { id: 'appliance', label: 'AC & Appliance', icon: '❄️' },
+    { id: 'painter', label: 'Painter', icon: '🎨' },
+    { id: 'carpenter', label: 'Carpenter', icon: '🔨' },
+  ];
+
+  const handleHeroSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const q = heroQuery.trim().toLowerCase();
+    if (!q) {
+      router.push('/services');
+      return;
+    }
+    const exactMatch = allServices.find(
+      (s) =>
+        s.id.toLowerCase() === q ||
+        s.name.toLowerCase().includes(q) ||
+        s.category.toLowerCase().includes(q)
+    );
+    if (exactMatch) {
+      router.push(`/booking?service=${encodeURIComponent(exactMatch.id)}`);
+      return;
+    }
+    const catalog = document.getElementById('popular-services');
+    catalog?.scrollIntoView({ behavior: 'smooth' });
+  };
+
   return (
-    <div className="overflow-hidden bg-[var(--background)] transition-colors duration-200">
-      
+    <div className="overflow-x-clip bg-[var(--background)] transition-colors duration-200">
       {/* =========================================================================
-          HERO SECTION (CLEAN, MODERN, PRODUCT-FOCUSED)
+          SECTION 1: HERO (MOBILE-FIRST, FAST ACTION & SEARCH)
       ========================================================================= */}
-      <section className="relative overflow-hidden pb-16 pt-8 sm:pb-24 sm:pt-14">
-        {/* Soft background ambient gradients */}
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(15,98,201,0.18),transparent_35%),radial-gradient(circle_at_80%_20%,rgba(255,138,61,0.14),transparent_30%)] pointer-events-none" />
-        
-        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 sm:px-6 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12 lg:px-8">
-          
-          {/* Left Hero Column */}
-          <div className="space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-50/80 px-4 py-2 text-xs sm:text-sm font-semibold text-blue-700 shadow-sm backdrop-blur dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-700/50">
-              <Sparkles className="h-4 w-4 text-orange-500 shrink-0" />
-              <span>Doorstep Home &amp; Office Services Across Kashmir</span>
-            </div>
+      <section className="relative overflow-hidden pt-4 pb-10 sm:pt-10 sm:pb-16 lg:pt-12 lg:pb-20">
+        {/* Ambient Brand Gradients */}
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(15,98,201,0.16),transparent_38%),radial-gradient(circle_at_85%_15%,rgba(255,138,61,0.14),transparent_34%)]" />
 
-            <h1 className="max-w-3xl text-3xl sm:text-5xl lg:text-6xl font-black leading-tight sm:leading-tight text-slate-900 dark:text-white tracking-tight">
-              Book verified local experts with a{' '}
-              <span className="bg-gradient-to-r from-[#0f62c9] via-[#2563eb] to-[#ff8a3d] bg-clip-text text-transparent">
-                calmer, faster flow.
-              </span>
-            </h1>
+        <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:gap-12">
+            {/* Left Column: Value Prop + Search + Quick Chips */}
+            <div className="space-y-4 sm:space-y-6 text-center lg:text-left">
+              <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-50/90 px-3.5 py-1.5 text-[11px] sm:text-xs font-bold text-[#0f62c9] shadow-xs backdrop-blur dark:bg-blue-950/50 dark:text-[#60a5fa] dark:border-blue-500/30">
+                <Sparkles className="h-3.5 w-3.5 text-[#ff8a3d] shrink-0" />
+                <span>Verified Home &amp; Office Services Across Kashmir</span>
+              </div>
 
-            <p className="max-w-2xl text-base sm:text-lg leading-relaxed text-slate-600 dark:text-slate-300 mx-auto lg:mx-0">
-              Connect directly with screened plumbers, electricians, cleaners, and appliance technicians. 1-click GPS location detection, instant OTP verification, and live technician arrival tracking.
-            </p>
+              <h1 className="mx-auto lg:mx-0 max-w-3xl text-3xl sm:text-5xl lg:text-[54px] font-black leading-[1.1] tracking-tight text-slate-900 dark:text-white">
+                Trusted local experts at your door in{' '}
+                <span className="bg-[linear-gradient(135deg,#0f62c9,#2563eb,#ff8a3d)] bg-clip-text text-transparent">
+                  30 minutes.
+                </span>
+              </h1>
 
-            {/* Hero CTAs */}
-            <div className="space-y-3 pt-2">
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3">
+              <p className="mx-auto lg:mx-0 max-w-xl text-sm sm:text-base lg:text-lg leading-relaxed text-slate-600 dark:text-slate-300">
+                Book background-checked plumbers, electricians, cleaners, and appliance technicians with 1-click GPS location, OTP security, and upfront pricing from{' '}
+                <strong className="text-slate-900 dark:text-white">₹{MIN_SERVICE_PRICE}</strong>.
+              </p>
+
+              {/* Quick Search Bar */}
+              <form
+                onSubmit={handleHeroSearch}
+                className="mx-auto lg:mx-0 flex max-w-xl items-center gap-2 rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#161b22] p-1.5 shadow-lg shadow-slate-900/5 focus-within:border-[#0f62c9] transition"
+              >
+                <Search className="ml-2.5 h-4 w-4 sm:h-5 sm:w-5 text-slate-400 shrink-0" />
+                <input
+                  type="text"
+                  value={heroQuery}
+                  onChange={(e) => setHeroQuery(e.target.value)}
+                  placeholder="Search plumber, electrician, AC repair..."
+                  aria-label="Search home services"
+                  className="min-w-0 flex-1 border-0 bg-transparent px-1 py-2 text-xs sm:text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-0"
+                  style={{ boxShadow: 'none', borderColor: 'transparent' }}
+                />
+                <button
+                  type="submit"
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-sm hover:opacity-95 active:scale-95 transition"
+                >
+                  <span>Find Pro</span>
+                  <ArrowRight className="h-3.5 w-3.5 hidden sm:inline" />
+                </button>
+              </form>
+
+              {/* Swipeable Quick Category Chips (Mobile-First) */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap justify-start lg:justify-start">
+                {chipServices.map((chip) => (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedQuickService(chip.id);
+                      router.push(`/booking?service=${chip.id}`);
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/12 bg-white dark:bg-[#161b22] px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-xs transition hover:border-[#0f62c9] hover:text-[#0f62c9] dark:hover:border-[#4f9cff] dark:hover:text-[#60a5fa] active:scale-95"
+                  >
+                    <span>{chip.icon}</span>
+                    <span className="whitespace-nowrap">{chip.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Hero CTAs */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => router.push('/services')}
-                  className="inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-[#0f62c9] to-[#ff8a3d] px-8 py-4 text-base font-extrabold text-white shadow-xl shadow-blue-500/25 transition hover:opacity-95 hover:scale-[1.01] active:scale-95"
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-7 py-3.5 text-sm sm:text-base font-extrabold text-white shadow-xl shadow-blue-500/25 transition hover:opacity-95 active:scale-95"
                 >
                   <span>Book a Verified Service</span>
                   <ArrowRight className="h-4 w-4" />
@@ -134,318 +212,298 @@ export default function HomePage() {
                     const element = document.getElementById('popular-services');
                     element?.scrollIntoView({ behavior: 'smooth' });
                   }}
-                  className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] px-6 py-4 text-sm font-bold text-slate-700 dark:text-slate-200 shadow-sm transition hover:bg-slate-50 dark:hover:bg-white/5 active:scale-95"
+                  className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] px-6 py-3.5 text-sm font-bold text-slate-700 dark:text-slate-200 shadow-xs transition hover:bg-slate-50 dark:hover:bg-white/6 active:scale-95"
                 >
-                  <span>Explore 20+ Categories</span>
+                  <span>Explore 20+ Services</span>
                   <ChevronDown className="h-4 w-4 text-slate-400" />
                 </button>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium text-center lg:text-left flex items-center justify-center lg:justify-start gap-x-3 gap-y-1.5 flex-wrap">
-                <span className="inline-flex items-center gap-1 whitespace-nowrap text-emerald-600 dark:text-emerald-400 font-semibold">
-                  <CheckCircle2 className="h-3.5 w-3.5" /> No advance payment
-                </span>
-                <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-blue-500" /> Verified specialists
-                </span>
-                <span className="inline-flex items-center gap-1 whitespace-nowrap">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-orange-500" /> Target 30-min dispatch
-                </span>
-              </p>
-            </div>
 
-            {/* Quick Proof Pills */}
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-4 pt-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300">
-              <div className="inline-flex items-center gap-1.5 rounded-xl bg-blue-500/10 px-3 py-1.5 text-blue-700 dark:text-blue-400 border border-blue-500/20">
-                <Clock3 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                <span>30-Min Fast Dispatch</span>
-              </div>
-              <div className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/10 px-3 py-1.5 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-                <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                <span>OTP-Secured Booking</span>
+              {/* Compact Trust Strip */}
+              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-4 gap-y-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> ₹0 Advance Payment
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5 text-[#0f62c9] dark:text-[#4f9cff] shrink-0" /> OTP-Secured
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Clock3 className="h-3.5 w-3.5 text-[#ff8a3d] shrink-0" /> 30-Min Avg Dispatch
+                </span>
               </div>
             </div>
-          </div>
 
-          {/* Right Hero Column: Modern Interactive Booking Card */}
-          <div className="flex justify-center lg:justify-end">
-            <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-white/10 bg-white/90 dark:bg-[#161b22]/90 p-6 sm:p-7 shadow-2xl shadow-slate-200/60 dark:shadow-black/60 backdrop-blur-md space-y-5">
-              
-              {/* Card Header with Live Pulse */}
-              <div className="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-white/8">
-                <div>
-                  <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Zap className="h-4 w-4 text-[#ff8a3d]" />
-                    <span>Instant Doorstep Help</span>
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Available across Srinagar &amp; Kashmir Valley</p>
-                </div>
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60">
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500"></span>
-                  </span>
-                  <span>Active</span>
-                </div>
-              </div>
+            {/* Right Column: Interactive Instant Booking Card */}
+            <div className="flex justify-center lg:justify-end">
+              <div className="relative w-full max-w-md overflow-hidden rounded-3xl border border-slate-200 dark:border-white/12 bg-white/95 dark:bg-[#161b22]/95 shadow-2xl shadow-slate-900/10 dark:shadow-black/60 backdrop-blur-md">
+                <div className="h-1.5 w-full bg-[linear-gradient(90deg,#0f62c9,#2563eb,#ff8a3d)]" />
 
-              {/* Service Quick Picker */}
-              <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                  Select Popular Category
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {quickServices.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setSelectedQuickService(s.id)}
-                      className={`flex flex-col items-start p-3 rounded-2xl border text-left transition-all ${
-                        selectedQuickService === s.id
-                          ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/40 dark:border-blue-500 ring-2 ring-blue-500/20'
-                          : 'border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 bg-slate-50/50 dark:bg-white/4'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <span className="text-lg">{s.icon}</span>
-                        {selectedQuickService === s.id && (
-                          <Check className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
-                        )}
+                <div className="p-5 sm:p-6 space-y-4">
+                  {/* Card Header */}
+                  <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 dark:border-white/8">
+                    <div>
+                      <h2 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                        <Zap className="h-4 w-4 text-[#ff8a3d]" />
+                        <span>Instant Doorstep Help</span>
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Available across Srinagar &amp; Kashmir Valley
+                      </p>
+                    </div>
+                    <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 shrink-0">
+                      <span className="relative flex h-2 w-2">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                      </span>
+                      <span>Live</span>
+                    </div>
+                  </div>
+
+                  {/* Quick Category Grid */}
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                      Choose Popular Service
+                    </p>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {quickServices.map((s) => {
+                        const isSelected = selectedQuickService === s.id;
+                        return (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => setSelectedQuickService(s.id)}
+                            className={`flex flex-col items-start rounded-2xl border p-3 text-left transition-all ${
+                              isSelected
+                                ? 'border-[#0f62c9] bg-blue-50/80 dark:bg-blue-950/45 dark:border-[#4f9cff] ring-2 ring-[#0f62c9]/15'
+                                : 'border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.04] hover:border-slate-300 dark:hover:border-white/20'
+                            }`}
+                          >
+                            <div className="flex w-full items-center justify-between">
+                              <span className="text-xl">{s.icon}</span>
+                              {isSelected && (
+                                <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0f62c9] text-white">
+                                  <Check className="h-3 w-3" />
+                                </span>
+                              )}
+                            </div>
+                            <span className="mt-1.5 text-xs font-extrabold text-slate-900 dark:text-white">
+                              {s.name}
+                            </span>
+                            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                              {s.price}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* GPS Shortcut */}
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/booking?service=${selectedQuickService}`)}
+                    className="flex w-full items-center justify-between rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] p-3 text-left transition hover:border-[#0f62c9] hover:bg-blue-50/50 dark:hover:bg-white/[0.08]"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600/10 text-[#0f62c9] dark:text-[#4f9cff]">
+                        <LocateFixed className="h-4 w-4" />
                       </div>
-                      <span className="text-xs font-extrabold text-slate-900 dark:text-white mt-1">{s.name}</span>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium">{s.price}</span>
-                    </button>
-                  ))}
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                          1-Click GPS Location Detect
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          Auto-fill doorstep address at booking
+                        </p>
+                      </div>
+                    </div>
+                    <span className="ml-2 text-xs font-extrabold text-emerald-600 dark:text-emerald-400 shrink-0">
+                      Try →
+                    </span>
+                  </button>
+
+                  {/* Primary Booking CTA */}
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/booking?service=${selectedQuickService}`)}
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] py-3.5 text-sm font-extrabold text-white shadow-lg shadow-blue-500/25 transition hover:opacity-95 active:scale-[0.99]"
+                  >
+                    <span>Continue to Instant Booking</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+
+                  {/* Stats Footer */}
+                  <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 dark:border-white/8 text-center">
+                    <div>
+                      <p className="text-sm font-black text-slate-900 dark:text-white">20+</p>
+                      <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Trades</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-black text-emerald-600 dark:text-emerald-400">30 Min</p>
+                      <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Avg Arrival</p>
+                    </div>
+                    <div>
+                      <p className="text-sm font-black text-[#ff8a3d]">₹0</p>
+                      <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Advance</p>
+                    </div>
+                  </div>
                 </div>
               </div>
-
-              {/* Location Feature Button */}
-              <button
-                type="button"
-                onClick={() => router.push(`/booking?service=${selectedQuickService}`)}
-                className="w-full rounded-2xl border border-slate-200/80 dark:border-white/8 bg-slate-50 dark:bg-white/4 p-3.5 flex items-center justify-between text-left transition hover:border-blue-400 hover:bg-blue-50/50 dark:hover:bg-white/8"
-              >
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-600/10 text-blue-600 dark:text-blue-400">
-                    <LocateFixed className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900 dark:text-white">1-Click GPS Detect</p>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400">Detect doorstep address at booking</p>
-                  </div>
-                </div>
-                <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 shrink-0">Try →</span>
-              </button>
-
-              {/* Direct Booking CTA */}
-              <button
-                type="button"
-                onClick={() => router.push(`/booking?service=${selectedQuickService}`)}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0f62c9] to-[#ff8a3d] py-3.5 text-sm font-extrabold text-white shadow-lg shadow-blue-500/20 transition hover:opacity-95 active:scale-95"
-              >
-                <span>Continue to Instant Booking</span>
-                <ArrowRight className="h-4 w-4" />
-              </button>
-
-              {/* Bottom stats summary */}
-              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-white/8 text-center text-[11px]">
-                <div>
-                  <p className="font-black text-slate-900 dark:text-white">20+</p>
-                  <p className="text-slate-500 dark:text-slate-400 text-[10px]">Trades</p>
-                </div>
-                <div>
-                  <p className="font-black text-emerald-600 dark:text-emerald-400">30 Min</p>
-                  <p className="text-slate-500 dark:text-slate-400 text-[10px]">Avg Arrival</p>
-                </div>
-                <div>
-                  <p className="font-black text-orange-500">₹0</p>
-                  <p className="text-slate-500 dark:text-slate-400 text-[10px]">Advance Payment</p>
-                </div>
-              </div>
-
             </div>
           </div>
 
+          {/* Service Areas Strip */}
+          <div className="mt-8 sm:mt-12 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-[#161b22]/80 px-4 py-3 backdrop-blur">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
+              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-white shrink-0">
+                <MapPin className="h-4 w-4 text-[#ff8a3d]" />
+                <span>Active Areas:</span>
+              </div>
+              <div className="flex items-center gap-2 overflow-x-auto pb-0.5 sm:pb-0 sm:flex-wrap">
+                {serviceAreas.map((area) => (
+                  <span
+                    key={area}
+                    className="shrink-0 rounded-full bg-slate-100 dark:bg-white/8 px-3 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200"
+                  >
+                    {area}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
       {/* =========================================================================
-          SECTION 2: FULL SERVICES CATALOG WITH FILTER (ON HOME PAGE)
+          SECTION 2: FULL SERVICES CATALOG WITH FILTER (EXISTING COMPONENT)
       ========================================================================= */}
       <div id="popular-services">
         <ServicesCatalog title="Reliable home repair and maintenance services" limitCards={8} />
       </div>
 
       {/* =========================================================================
-          SECTION 3: HOW IT WORKS — COHESIVE, USER-FRIENDLY & RESPONSIVE
+          SECTION 3: HOW IT WORKS
       ========================================================================= */}
-      <section className="relative overflow-hidden py-20 px-4 sm:px-6 lg:px-8 border-y border-slate-200/80 dark:border-white/10 bg-slate-50/80 dark:bg-[#0c121e]">
-        
-        {/* Subtle decorative glow */}
-        <div className="absolute inset-0 pointer-events-none overflow-hidden">
+      <section className="relative overflow-hidden py-14 sm:py-20 px-4 sm:px-6 lg:px-8 border-y border-slate-200/80 dark:border-white/10 bg-slate-50/90 dark:bg-[#0c121e]">
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute top-0 left-1/4 h-72 w-72 rounded-full bg-blue-500/10 blur-[90px]" />
           <div className="absolute bottom-0 right-1/4 h-72 w-72 rounded-full bg-orange-500/10 blur-[90px]" />
         </div>
 
         <div className="relative mx-auto max-w-6xl">
-
-          {/* Section Header */}
-          <div className="text-center mb-14 sm:mb-16 space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-4 py-1.5 text-xs font-black uppercase tracking-wider text-orange-600 dark:text-orange-400">
+          <div className="text-center mb-10 sm:mb-14 space-y-2.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-orange-500/30 bg-orange-500/10 px-3.5 py-1 text-[11px] font-black uppercase tracking-wider text-orange-600 dark:text-orange-400">
               <Zap className="h-3.5 w-3.5" />
               <span>Simple 3-Step Process</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
+            <h2 className="text-2xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight leading-tight">
               Book your service in{' '}
-              <span className="bg-gradient-to-r from-[#0f62c9] via-[#2563eb] to-[#ff8a3d] bg-clip-text text-transparent">
+              <span className="bg-[linear-gradient(135deg,#0f62c9,#2563eb,#ff8a3d)] bg-clip-text text-transparent">
                 3 simple steps
               </span>
             </h2>
             <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 max-w-xl mx-auto leading-relaxed">
-              Transparent, fast, and secure — from picking your service to tracking your technician live on your doorstep.
+              Fast, transparent, and secure — from selecting your trade to live technician tracking at your doorstep.
             </p>
           </div>
 
-          {/* 3 Steps Cards Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 relative">
-
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-7">
             {/* Step 1 */}
-            <div className="relative group rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-6 sm:p-7 shadow-lg shadow-slate-200/40 dark:shadow-none transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-blue-400 dark:hover:border-blue-500 flex flex-col justify-between">
+            <div className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 sm:p-7 shadow-lg shadow-slate-200/40 dark:shadow-none transition-all hover:-translate-y-1 hover:border-[#0f62c9] dark:hover:border-[#4f9cff] flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-5">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/25">
-                    <Search className="h-7 w-7" />
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#4f46e5)] text-white shadow-lg shadow-blue-500/25">
+                    <Search className="h-6 w-6" />
                   </div>
                   <span className="rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 px-3 py-1 text-xs font-black text-blue-700 dark:text-blue-300">
                     Step 01
                   </span>
                 </div>
-
-                <div className="mb-2">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-blue-600 dark:text-blue-400">
-                    Browse &amp; Select
-                  </span>
-                  <h3 className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
-                    Choose Your Service
-                  </h3>
-                </div>
-
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Browse 20+ verified categories like Plumbing, Electrical, Cleaning, or Appliance repair. Compare clear upfront rates with zero surprise charges.
+                <p className="text-[11px] font-black uppercase tracking-wider text-[#0f62c9] dark:text-[#4f9cff]">
+                  Browse &amp; Select
+                </p>
+                <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-0.5">
+                  Choose Your Service
+                </h3>
+                <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Browse 20+ verified categories like Plumbing, Electrical, Cleaning, or Appliance repair with clear upfront rates.
                 </p>
               </div>
-
-              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-white/8 space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <div className="mt-5 pt-3.5 border-t border-slate-100 dark:border-white/8 space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>Upfront transparent prices</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Verified trades &amp; upfront rates</span>
+                  <span>Verified local trades</span>
                 </div>
               </div>
             </div>
 
             {/* Step 2 */}
-            <div className="relative group rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-6 sm:p-7 shadow-lg shadow-slate-200/40 dark:shadow-none transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-orange-400 dark:hover:border-orange-500 flex flex-col justify-between">
+            <div className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 sm:p-7 shadow-lg shadow-slate-200/40 dark:shadow-none transition-all hover:-translate-y-1 hover:border-orange-400 flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-5">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-lg shadow-orange-500/25">
-                    <MapPin className="h-7 w-7" />
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#f59e0b,#ea580c)] text-white shadow-lg shadow-orange-500/25">
+                    <MapPin className="h-6 w-6" />
                   </div>
                   <span className="rounded-full bg-orange-50 dark:bg-orange-950/60 border border-orange-200 dark:border-orange-800 px-3 py-1 text-xs font-black text-orange-700 dark:text-orange-300">
                     Step 02
                   </span>
                 </div>
-
-                <div className="mb-2">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-orange-600 dark:text-orange-400">
-                    GPS Auto-Detect
-                  </span>
-                  <h3 className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
-                    Share Your Location
-                  </h3>
-                </div>
-
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Tap &ldquo;Detect My Location&rdquo; for automatic GPS doorstep detection, or type your address. Pick your convenient date and preferred arrival slot.
+                <p className="text-[11px] font-black uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                  GPS Auto-Detect
+                </p>
+                <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-0.5">
+                  Share Your Location
+                </h3>
+                <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Tap &ldquo;Detect My Location&rdquo; for automatic GPS doorstep fill, or enter your address and pick a convenient time slot.
                 </p>
               </div>
-
-              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-white/8 space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <div className="mt-5 pt-3.5 border-t border-slate-100 dark:border-white/8 space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>1-click GPS doorstep auto-fill</span>
+                  <span>1-click GPS auto-fill</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Interactive map pin refinement</span>
+                  <span>Interactive map pin</span>
                 </div>
               </div>
             </div>
 
             {/* Step 3 */}
-            <div className="relative group rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-6 sm:p-7 shadow-lg shadow-slate-200/40 dark:shadow-none transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-emerald-400 dark:hover:border-emerald-500 flex flex-col justify-between">
+            <div className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 sm:p-7 shadow-lg shadow-slate-200/40 dark:shadow-none transition-all hover:-translate-y-1 hover:border-emerald-400 flex flex-col justify-between">
               <div>
-                <div className="flex items-center justify-between mb-5">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/25">
-                    <ShieldCheck className="h-7 w-7" />
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#10b981,#0d9488)] text-white shadow-lg shadow-emerald-500/25">
+                    <ShieldCheck className="h-6 w-6" />
                   </div>
                   <span className="rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-3 py-1 text-xs font-black text-emerald-700 dark:text-emerald-300">
                     Step 03
                   </span>
                 </div>
-
-                <div className="mb-2">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                    Safety &amp; Tracking
-                  </span>
-                  <h3 className="text-xl font-black text-slate-900 dark:text-white mt-0.5">
-                    Confirm OTP &amp; Track
-                  </h3>
-                </div>
-
-                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Verify with the secure 6-digit code sent to your inbox. Get your assigned technician&apos;s direct phone number and watch them arrive in real time.
+                <p className="text-[11px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  Safety &amp; Tracking
+                </p>
+                <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white mt-0.5">
+                  Confirm OTP &amp; Track
+                </h3>
+                <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Confirm with the 6-digit email OTP, call your assigned technician directly, and track their arrival live.
                 </p>
               </div>
-
-              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-white/8 space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+              <div className="mt-5 pt-3.5 border-t border-slate-100 dark:border-white/8 space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <span>Instant inbox OTP security</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Direct phone call &amp; live radar map</span>
+                  <span>Direct call &amp; live radar map</span>
                 </div>
-              </div>
-            </div>
-
-          </div>
-
-          {/* Trust Guarantees Bar */}
-          <div className="mt-12 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-4 sm:p-5 shadow-sm">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
-              <div className="flex flex-col items-center gap-1">
-                <span className="text-xl">⚡</span>
-                <span className="text-xs font-bold text-slate-900 dark:text-white">Same-Day Dispatch</span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400">Avg 30 mins arrival</span>
-              </div>
-              <div className="flex flex-col items-center gap-1">
-                <span className="text-xl">🔐</span>
-                <span className="text-xs font-bold text-slate-900 dark:text-white">OTP Verified</span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400">Code verified at your door</span>
-              </div>
-              <div className="flex flex-col items-center gap-1">
-                <span className="text-xl">💬</span>
-                <span className="text-xs font-bold text-slate-900 dark:text-white">Direct Phone Call</span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400">Call pro directly anytime</span>
-              </div>
-              <div className="flex flex-col items-center gap-1">
-                <span className="text-xl">₹</span>
-                <span className="text-xs font-bold text-slate-900 dark:text-white">No Advance Needed</span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400">Pay after job completion</span>
               </div>
             </div>
           </div>
@@ -455,7 +513,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => router.push('/services')}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#0f62c9] to-[#ff8a3d] px-8 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-blue-500/20 hover:opacity-95 transition active:scale-95"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-7 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-blue-500/20 hover:opacity-95 transition active:scale-95"
             >
               <span>Book a Verified Service Now</span>
               <ArrowRight className="h-4 w-4" />
@@ -463,78 +521,275 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => router.push('/contact')}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] px-8 py-3.5 text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5 transition"
+              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] px-7 py-3.5 text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/6 transition"
             >
-              <Phone className="h-4 w-4 text-[#0f62c9]" />
+              <Phone className="h-4 w-4 text-[#0f62c9] dark:text-[#4f9cff]" />
               <span>Talk to Customer Support</span>
             </button>
           </div>
-
         </div>
       </section>
 
       {/* =========================================================================
-          SECTION 4: TRUST SIGNALS
+          SECTION 4: WHY KASHMIR CHOOSES QUICKSERVICES — MODERN BENTO GRID
       ========================================================================= */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8 border-b border-slate-200 dark:border-white/8 bg-slate-100/60 dark:bg-[#080c12]">
-        <div className="mx-auto max-w-7xl grid gap-6 md:grid-cols-3">
-          {trustSignals.map(({ icon: Icon, title, description }) => (
-            <div 
-              key={title} 
-              className="rounded-3xl border border-slate-200 dark:border-white/8 p-6 sm:p-7 shadow-sm bg-white dark:bg-[#161b22] transition hover:shadow-md"
-            >
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600/10 text-blue-600 dark:text-blue-400">
-                <Icon className="h-6 w-6" />
-              </div>
-              <h3 className="mt-4 text-base font-extrabold text-slate-900 dark:text-white">{title}</h3>
-              <p className="mt-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{description}</p>
+      <section className="relative py-16 sm:py-24 px-4 sm:px-6 lg:px-8 bg-white dark:bg-[#080c12] border-b border-slate-200/80 dark:border-white/8">
+        <div className="mx-auto max-w-6xl">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10 sm:mb-12">
+            <div className="space-y-2.5 max-w-2xl">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 px-3.5 py-1 text-[11px] font-black uppercase tracking-wider text-[#0f62c9] dark:text-[#60a5fa]">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>Why QuickServices</span>
+              </span>
+              <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white leading-tight">
+                Built for speed, safety &amp;{' '}
+                <span className="bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] bg-clip-text text-transparent">
+                  peace of mind.
+                </span>
+              </h2>
             </div>
-          ))}
-        </div>
-      </section>
-
-      {/* =========================================================================
-          SECTION 5: "PEOPLE ALSO ASK" (FAQ ACCORDION)
-      ========================================================================= */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-[var(--background)]" id="faqs" aria-labelledby="faq-heading">
-        <div className="mx-auto max-w-4xl">
-          <div className="text-center space-y-2 mb-12">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-orange-500/10 px-3.5 py-1 text-xs font-bold text-orange-600 dark:text-orange-400 border border-orange-500/20">
-              <HelpCircle className="h-3.5 w-3.5" />
-              <span>PEOPLE ALSO ASK</span>
-            </div>
-            <h2 id="faq-heading" className="text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl">
-              Frequently Asked Questions
-            </h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400 max-w-lg mx-auto">
-              Immediate answers to common questions regarding doorstep technicians, pricing, and bookings in Kashmir.
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-sm leading-relaxed">
+              Every booking includes live tracking, verified specialists, OTP security, and zero advance payment.
             </p>
           </div>
 
-          <div className="space-y-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-6 gap-4 sm:gap-5">
+            {/* Bento A: Live Tracking & Direct Call (Wide Dark Feature Card) */}
+            <div className="md:col-span-6 lg:col-span-4 relative overflow-hidden rounded-3xl bg-[linear-gradient(135deg,#0b192c_0%,#0f274a_60%,#12315f_100%)] p-6 sm:p-8 text-white shadow-xl border border-white/10">
+              <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-[#0f62c9]/30 blur-3xl" />
+              <div className="pointer-events-none absolute -bottom-16 left-1/3 h-48 w-48 rounded-full bg-[#ff8a3d]/20 blur-3xl" />
+
+              <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                <div className="space-y-3 max-w-md">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1 text-[11px] font-bold text-emerald-300">
+                    <Radio className="h-3.5 w-3.5 animate-pulse" />
+                    <span>Live GPS Radar</span>
+                  </div>
+                  <h3 className="text-xl sm:text-2xl font-black leading-tight">
+                    Track your specialist live &amp; call directly anytime
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                    Once accepted, follow your technician&apos;s real-time arrival on the map and unlock their verified phone number — no middlemen, no waiting in the dark.
+                  </p>
+                  <Link
+                    href="/services"
+                    className="inline-flex items-center gap-1.5 pt-1 text-xs font-extrabold text-[#ff9f5a] hover:text-orange-300 transition"
+                  >
+                    <span>See available pros near you</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+
+                {/* Mini Live Dispatch Visual Card */}
+                <div className="w-full sm:w-56 shrink-0 rounded-2xl border border-white/15 bg-white/10 backdrop-blur-md p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-slate-300">
+                      Dispatch Status
+                    </span>
+                    <span className="inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400 ring-4 ring-emerald-400/20" />
+                  </div>
+                  <div>
+                    <p className="text-lg font-black text-white">~30 mins</p>
+                    <p className="text-[11px] text-emerald-300 font-semibold">Average Valley Arrival</p>
+                  </div>
+                  <div className="space-y-1.5 pt-2 border-t border-white/10 text-[11px] text-slate-200">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPin className="h-3 w-3 text-[#ff8a3d]" /> GPS Pin
+                      </span>
+                      <span className="font-bold text-white">Auto</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5">
+                        <PhoneCall className="h-3 w-3 text-emerald-400" /> Direct Call
+                      </span>
+                      <span className="font-bold text-white">Unlocked</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Bento B: Zero Advance Payment (Bold Highlight) */}
+            <div className="md:col-span-6 lg:col-span-2 relative overflow-hidden rounded-3xl bg-[linear-gradient(155deg,#0f62c9_0%,#2563eb_55%,#ff8a3d_130%)] p-6 sm:p-7 text-white shadow-xl flex flex-col justify-between">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/20 backdrop-blur">
+                <IndianRupee className="h-5 w-5" />
+              </div>
+              <div className="mt-6 space-y-2">
+                <p className="text-4xl sm:text-5xl font-black tracking-tight leading-none">₹0</p>
+                <h3 className="text-base font-black">Advance Payment</h3>
+                <p className="text-xs text-blue-50/90 leading-relaxed">
+                  Clear rates from <strong>₹{MIN_SERVICE_PRICE}</strong>. Pay via Cash or UPI only after you&apos;re satisfied with the completed job.
+                </p>
+              </div>
+            </div>
+
+            {/* Bento C: Background Checked */}
+            <div className="md:col-span-3 lg:col-span-2 rounded-3xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b22] p-6 space-y-3 transition hover:-translate-y-0.5 hover:border-[#0f62c9]/40 hover:shadow-md">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
+                <ShieldCheck className="h-5 w-5" />
+              </div>
+              <h3 className="text-base font-black text-slate-900 dark:text-white">
+                ID &amp; Skill Verified Pros
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                Every plumber, electrician, and technician passes identity verification and hands-on skill checks before onboarding.
+              </p>
+            </div>
+
+            {/* Bento D: OTP Safety Gate */}
+            <div className="md:col-span-3 lg:col-span-2 rounded-3xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#161b22] p-6 space-y-3 transition hover:-translate-y-0.5 hover:border-[#0f62c9]/40 hover:shadow-md">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-500/12 text-[#0f62c9] dark:text-[#60a5fa]">
+                <Lock className="h-5 w-5" />
+              </div>
+              <h3 className="text-base font-black text-slate-900 dark:text-white">
+                OTP-Protected Doorstep Entry
+              </h3>
+              <div className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 dark:border-blue-500/30 bg-white dark:bg-[#0d1117] px-3 py-1.5 font-mono text-xs font-black tracking-[0.25em] text-[#0f62c9] dark:text-[#60a5fa]">
+                ••••••
+              </div>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                A private 6-digit email OTP prevents fake orders and confirms the right specialist starts your job.
+              </p>
+            </div>
+
+            {/* Bento E: Local Support Desk */}
+            <div className="md:col-span-6 lg:col-span-2 rounded-3xl border border-orange-200/80 dark:border-orange-500/25 bg-[linear-gradient(155deg,#fff7ed_0%,#ffffff_100%)] dark:bg-none dark:bg-[#161b22] p-6 space-y-3 transition hover:-translate-y-0.5 hover:border-[#ff8a3d]/60 hover:shadow-md">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-orange-500/15 text-[#ea580c] dark:text-[#ff9f5a]">
+                <Headphones className="h-5 w-5" />
+              </div>
+              <h3 className="text-base font-black text-slate-900 dark:text-white">
+                Local Kashmir Support
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                Real human help from our Handwara desk for rescheduling, spare-part quotes, and 48-hour follow-up support.
+              </p>
+              <a
+                href="tel:+919682645127"
+                className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#ea580c] dark:text-[#ff9f5a] hover:underline"
+              >
+                <Phone className="h-3.5 w-3.5" />
+                <span>+91 96826 45127</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* =========================================================================
+          SECTION 5: SPLIT FAQ & INSTANT HELP
+      ========================================================================= */}
+      <section
+        className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 bg-slate-50/80 dark:bg-[#0c121e]"
+        id="faqs"
+        aria-labelledby="faq-heading"
+      >
+        <div className="mx-auto max-w-6xl grid grid-cols-1 lg:grid-cols-[0.9fr_1.4fr] gap-8 lg:gap-12 items-start">
+          {/* Left Column: Heading + Quick Support Box */}
+          <div className="space-y-5 lg:sticky lg:top-24">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-500/10 px-3.5 py-1 text-[11px] font-black uppercase tracking-wider text-orange-600 dark:text-orange-400 border border-orange-500/20">
+              <HelpCircle className="h-3.5 w-3.5" />
+              <span>Help Center</span>
+            </span>
+            <h2
+              id="faq-heading"
+              className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white leading-tight"
+            >
+              Got questions?{' '}
+              <span className="bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] bg-clip-text text-transparent">
+                We&apos;ve got answers.
+              </span>
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-md">
+              Everything you need to know about booking verified doorstep experts, upfront pricing, OTP safety, and service coverage across Jammu &amp; Kashmir.
+            </p>
+
+            {/* Quick Help Card */}
+            <div className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 shadow-sm space-y-3.5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] text-white shadow-sm">
+                  <Headphones className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-black text-slate-900 dark:text-white">Still need help?</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Direct support from our Kashmir team
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <a
+                  href="tel:+919682645127"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 dark:bg-white/10 px-3 py-2.5 text-xs font-extrabold text-white hover:opacity-90 transition"
+                >
+                  <Phone className="h-3.5 w-3.5" />
+                  <span>Call Now</span>
+                </a>
+                <a
+                  href="https://wa.me/919682645127?text=Hi%20QuickServices%2C%20I%20need%20help%20booking%20a%20home%20service."
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] px-3 py-2.5 text-xs font-extrabold text-white hover:brightness-95 transition"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  <span>WhatsApp</span>
+                </a>
+              </div>
+              <Link
+                href="/contact"
+                className="flex items-center justify-between rounded-xl border border-slate-200 dark:border-white/10 px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-[#0f62c9] transition"
+              >
+                <span>Open Support Form</span>
+                <ArrowRight className="h-3.5 w-3.5 text-[#0f62c9] dark:text-[#60a5fa]" />
+              </Link>
+            </div>
+          </div>
+
+          {/* Right Column: Numbered Sleek Accordion */}
+          <div className="space-y-3">
             {faqs.map((faq, index) => {
               const isOpen = openFaq === index;
+              const num = String(index + 1).padStart(2, '0');
               return (
                 <div
                   key={faq.q}
-                  className="rounded-2xl border border-slate-200 dark:border-white/10 overflow-hidden transition-all duration-200 bg-white dark:bg-[#161b22] shadow-sm"
+                  className={`rounded-2xl border overflow-hidden transition-all duration-200 bg-white dark:bg-[#161b22] ${
+                    isOpen
+                      ? 'border-[#0f62c9]/50 dark:border-[#4f9cff]/50 shadow-lg shadow-blue-500/8'
+                      : 'border-slate-200 dark:border-white/10 shadow-xs hover:border-slate-300 dark:hover:border-white/20'
+                  }`}
                 >
                   <button
                     type="button"
                     onClick={() => setOpenFaq(isOpen ? null : index)}
-                    className="flex w-full items-center justify-between p-5 text-left font-bold text-slate-900 dark:text-white transition hover:bg-slate-50 dark:hover:bg-white/5"
+                    className="flex w-full items-center gap-3.5 p-4 sm:p-5 text-left transition"
                     aria-expanded={isOpen}
                   >
-                    <span className="text-base sm:text-lg pr-4 font-extrabold">{faq.q}</span>
-                    <ChevronDown
-                      className={`h-5 w-5 shrink-0 text-slate-400 transition-transform duration-300 ${
-                        isOpen ? 'rotate-180 text-orange-500' : ''
+                    <span
+                      className={`text-xs font-black font-mono shrink-0 px-2 py-1 rounded-lg transition ${
+                        isOpen
+                          ? 'bg-[#0f62c9] text-white'
+                          : 'bg-slate-100 dark:bg-white/8 text-slate-500 dark:text-slate-400'
                       }`}
-                    />
+                    >
+                      {num}
+                    </span>
+                    <span className="flex-1 text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-snug">
+                      {faq.q}
+                    </span>
+                    <span
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border transition ${
+                        isOpen
+                          ? 'border-[#ff8a3d]/40 bg-orange-500/10 text-[#ff8a3d]'
+                          : 'border-slate-200 dark:border-white/12 text-slate-500 dark:text-slate-400'
+                      }`}
+                    >
+                      {isOpen ? <Minus className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                    </span>
                   </button>
 
                   {isOpen && (
-                    <div className="px-5 pb-5 pt-1 text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300 border-t border-slate-100 dark:border-white/8 bg-slate-50/70 dark:bg-[#0f1419]">
+                    <div className="px-4 pb-4 sm:px-5 sm:pb-5 pl-[3.6rem] sm:pl-[4.1rem] text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                       <p>{faq.a}</p>
                     </div>
                   )}
@@ -546,60 +801,157 @@ export default function HomePage() {
       </section>
 
       {/* =========================================================================
-          SECTION 6: LOCAL FOUNDER TRUST COMMITMENT
+          SECTION 6: EDITORIAL SPLIT — FOUNDER PROMISE & INSTALL APP (PWA)
       ========================================================================= */}
-      <section className="bg-slate-950 py-16 px-4 sm:px-6 lg:px-8 text-white">
-        <div className="mx-auto max-w-6xl rounded-3xl bg-slate-900 border border-white/10 p-7 sm:p-10 shadow-2xl">
-          <div className="grid gap-8 lg:grid-cols-[1fr_2fr] items-center">
-            
-            <div className="flex flex-col items-center sm:items-start text-center sm:text-left space-y-4">
-              <div className="flex h-20 w-20 sm:h-24 sm:w-24 items-center justify-center rounded-2xl border-2 border-orange-400 shadow-xl bg-gradient-to-br from-[#0f62c9] to-[#ff8a3d]">
-                <span className="text-2xl sm:text-3xl font-black text-white select-none">MW</span>
-              </div>
-              <div>
-                <h3 className="text-xl font-bold text-white flex items-center gap-2 justify-center sm:justify-start">
-                  <span>War Muzamil</span>
-                  <Award className="h-4 w-4 text-orange-400" />
+      <section className="relative overflow-hidden bg-[#080d16] py-16 sm:py-20 px-4 sm:px-6 lg:px-8 text-white">
+        <div className="pointer-events-none absolute inset-0">
+          <div className="absolute -left-24 top-0 h-80 w-80 rounded-full bg-[#0f62c9]/15 blur-[110px]" />
+          <div className="absolute -right-24 bottom-0 h-80 w-80 rounded-full bg-[#ff8a3d]/15 blur-[110px]" />
+        </div>
+
+        <div className="relative mx-auto max-w-6xl space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-[1.25fr_0.95fr] gap-5 sm:gap-6">
+            {/* Left: Founder Promise Card */}
+            <div className="rounded-3xl border border-white/10 bg-white/[0.04] backdrop-blur-md p-6 sm:p-8 flex flex-col justify-between gap-6">
+              <div className="space-y-4">
+                <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/12 px-3.5 py-1 text-[11px] font-bold text-emerald-300 border border-emerald-400/25">
+                  <UserCheck className="h-3.5 w-3.5" />
+                  <span>Locally Founded &amp; Operated in Kashmir</span>
+                </div>
+                <h3 className="text-xl sm:text-3xl font-black text-white leading-tight tracking-tight">
+                  Our Promise: Honest pricing &amp; verified pros in every neighborhood.
                 </h3>
-                <p className="text-xs font-bold text-orange-400 uppercase tracking-wider mt-0.5">
-                  Founder &amp; Verified Services Lead
+                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                  &ldquo;QuickServices was built to end unreliable callbacks, surprise bills, and unverified work. Every plumber, electrician, cleaner, and technician is vetted for skill, punctuality, and safety before taking their first job.&rdquo;
                 </p>
-                <div className="mt-2 flex items-center gap-2 text-xs text-slate-400 justify-center sm:justify-start">
-                  <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                  <span>Handwara Qalamabad, Kashmir</span>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-5 border-t border-white/10">
+                <div className="flex items-center gap-3.5">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border-2 border-[#ff8a3d]/80 bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] shadow-lg">
+                    <span className="text-lg font-black text-white select-none">MW</span>
+                  </div>
+                  <div>
+                    <p className="text-base font-black text-white flex items-center gap-1.5">
+                      <span>War Muzamil</span>
+                      <Award className="h-4 w-4 text-[#ff8a3d]" />
+                    </p>
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-orange-300">
+                      Founder &amp; Services Lead
+                    </p>
+                    <p className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
+                      <MapPin className="h-3 w-3 shrink-0" /> Handwara Qalamabad, Kashmir
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-slate-300">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/8 px-2.5 py-1">
+                    <Calendar className="h-3 w-3 text-[#ff8a3d]" /> Verified 2026
+                  </span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-white/8 px-2.5 py-1">
+                    <CheckCircle2 className="h-3 w-3 text-emerald-400" /> Local Support
+                  </span>
                 </div>
               </div>
             </div>
 
-            <div className="space-y-4 text-sm text-slate-300 leading-relaxed border-t border-white/10 pt-6 lg:border-t-0 lg:pt-0">
-              <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-3.5 py-1 text-xs font-bold text-emerald-400 border border-emerald-500/20">
-                <UserCheck className="h-3.5 w-3.5" />
-                <span>Locally Founded &amp; Operated Expertise</span>
+            {/* Right: Install QuickServices App Showcase Card (PWA) */}
+            <div className="relative overflow-hidden rounded-3xl bg-[linear-gradient(145deg,#0f62c9_0%,#1d4ed8_50%,#ff8a3d_130%)] p-6 sm:p-8 shadow-2xl flex flex-col justify-between gap-6">
+              <div className="space-y-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl shadow-xl ring-2 ring-white/30 bg-black">
+                    <Image
+                      src="/icon-192x192.png"
+                      alt="QuickServices App Icon"
+                      width={56}
+                      height={56}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <div>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">
+                      <Smartphone className="h-3 w-3" /> Official Web App
+                    </span>
+                    <h3 className="text-xl font-black text-white leading-tight mt-1">
+                      Get the QuickServices App
+                    </h3>
+                  </div>
+                </div>
+
+                <p className="text-xs sm:text-sm text-blue-50 leading-relaxed">
+                  Install directly from your browser on Android, iPhone, or Desktop — opens fullscreen with no app store download needed.
+                </p>
+
+                <ul className="space-y-2 text-xs font-semibold text-white/95">
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0" />
+                    <span>1-tap launch right from your Home Screen</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0" />
+                    <span>Instant booking updates &amp; live GPS tracking</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0" />
+                    <span>Lightweight, fast &amp; privacy-safe offline screen</span>
+                  </li>
+                </ul>
               </div>
-              <h4 className="text-xl sm:text-2xl font-black text-white leading-snug">
-                Our Promise: Transparent, Reliable Trades Across Every Valley Neighborhood.
-              </h4>
-              <p>
-                QuickServices was created to eliminate unreliable tradesmen, unpredictable charges, and unverified work orders. Every plumber, electrician, cleaner, and technician is vetted for skill, punctuality, and background safety before taking their first booking.
-              </p>
-              
-              <div className="flex flex-wrap items-center gap-4 sm:gap-6 pt-2 text-xs font-medium text-slate-400">
-                <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-orange-400" /> Background-Checked Pros
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Phone className="h-4 w-4 text-orange-400" /> Direct Specialist Call
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Calendar className="h-4 w-4 text-orange-400" /> Verified 2026
-                </span>
+
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new CustomEvent('qs:show-install'))}
+                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-2xl bg-white py-3 px-5 text-xs sm:text-sm font-black text-slate-950 shadow-lg hover:bg-slate-100 active:scale-[0.98] transition"
+                >
+                  <Download className="h-4 w-4 text-[#0f62c9]" />
+                  <span>Install App</span>
+                </button>
+                <Link
+                  href="/services"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-white/30 bg-white/10 py-3 px-4 text-xs sm:text-sm font-bold text-white hover:bg-white/20 transition"
+                >
+                  <span>Services</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
               </div>
             </div>
+          </div>
 
+          {/* Bottom Dual CTA Bar */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-3xl border border-white/10 bg-white/[0.04] px-6 py-5 sm:px-8 sm:py-6">
+            <div className="flex items-start sm:items-center gap-3.5">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] text-white shadow-md">
+                <BriefcaseBusiness className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base sm:text-lg font-black text-white leading-snug">
+                  Need a trusted pro today — or ready to earn with us?
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Book in under 60 seconds, or list your skills across Kashmir Valley.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+              <Link
+                href="/services"
+                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-6 py-3 text-xs sm:text-sm font-extrabold text-white shadow-lg shadow-blue-500/20 hover:opacity-95 transition active:scale-95"
+              >
+                <span>Book Now</span>
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/providers"
+                className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/5 px-6 py-3 text-xs sm:text-sm font-bold text-white hover:bg-white/12 transition"
+              >
+                <span>Become a Provider</span>
+              </Link>
+            </div>
           </div>
         </div>
       </section>
-
     </div>
   );
 }

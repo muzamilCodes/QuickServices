@@ -73,7 +73,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <PwaProvider>
       {!hideChrome && <Navbar />}
-      <main className={hideChrome ? '' : 'pt-20'}>{children}</main>
+      <main className={hideChrome ? '' : 'pt-16 lg:pt-[72px]'}>{children}</main>
       {!hideChrome && <Footer />}
       {showFloatingContact && <FloatingContact />}
       <MobileBottomNav />
