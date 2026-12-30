@@ -81,11 +81,17 @@ exports.registerProvider = async (req, res) => {
 
         // Validate & normalize ₹100 one-time registration fee payment (amount is ALWAYS enforced server-side)
         const PROVIDER_REGISTRATION_FEE_INR = 100;
-        const allowedPaymentMethods = ['upi', 'bank_transfer', 'pay_at_verification'];
+        const allowedPaymentMethods = ['upi', 'bank_transfer'];
         const rawMethod = typeof registrationPayment?.method === 'string'
             ? registrationPayment.method.trim().toLowerCase()
-            : 'pay_at_verification';
-        const paymentMethod = allowedPaymentMethods.includes(rawMethod) ? rawMethod : 'pay_at_verification';
+            : '';
+        if (!allowedPaymentMethods.includes(rawMethod)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Upfront ₹100 registration payment via UPI or Bank Transfer is required before submitting.'
+            });
+        }
+        const paymentMethod = rawMethod;
         const paymentUtr = typeof registrationPayment?.utr === 'string'
             ? registrationPayment.utr.trim().replace(/[^a-zA-Z0-9-]/g, '').slice(0, 40)
             : '';
@@ -103,7 +109,7 @@ exports.registerProvider = async (req, res) => {
             });
         }
 
-        if ((paymentMethod === 'upi' || paymentMethod === 'bank_transfer') && paymentUtr.length < 8 && !paymentScreenshot) {
+        if (paymentUtr.length < 8 && !paymentScreenshot) {
             return res.status(400).json({
                 success: false,
                 message: 'Please enter a valid UTR / transaction reference number (min 8 characters) or upload the ₹100 payment screenshot.'
@@ -114,11 +120,11 @@ exports.registerProvider = async (req, res) => {
             amount: PROVIDER_REGISTRATION_FEE_INR,
             currency: 'INR',
             method: paymentMethod,
-            utr: paymentMethod === 'pay_at_verification' ? '' : paymentUtr,
-            payerName: paymentMethod === 'pay_at_verification' ? '' : payerName,
-            screenshot: paymentMethod === 'pay_at_verification' ? '' : paymentScreenshot,
+            utr: paymentUtr,
+            payerName,
+            screenshot: paymentScreenshot,
             // Never trust client-claimed "paid" — admin verifies all ₹100 payments manually.
-            status: paymentMethod === 'pay_at_verification' ? 'pay_later' : 'pending_verification',
+            status: 'pending_verification',
             submittedAt: new Date(),
             notes: ''
         };
@@ -266,9 +272,7 @@ exports.registerProvider = async (req, res) => {
 
         return res.status(201).json({
             success: true,
-            message: paymentMethod === 'pay_at_verification'
-                ? 'Registration submitted! Our team will collect & verify the ₹100 fee during onboarding.'
-                : 'Registration & ₹100 payment details submitted! Your profile is pending admin verification.',
+            message: 'Registration & ₹100 payment details submitted! Your profile is pending admin verification.',
             provider: {
                 _id: provider._id,
                 name: provider.name,
