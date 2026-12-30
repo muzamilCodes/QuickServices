@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { BadgeCheck, BriefcaseBusiness, CalendarDays, Camera, CircleAlert, ClipboardList, Headphones, RefreshCw, ShieldCheck, Tag, UsersRound, Wrench } from 'lucide-react';
+import { ArrowRight, BadgeCheck, BriefcaseBusiness, CalendarDays, Camera, CircleAlert, ClipboardList, Headphones, IndianRupee, RefreshCw, ShieldCheck, Tag, UsersRound, Wallet, Wrench } from 'lucide-react';
 import { servicesById } from '@/lib/services';
 import { useAuthStore } from '@/store/authStore';
 import { getApiBaseUrl } from '@/lib/apiBase';
@@ -42,14 +42,29 @@ interface Booking {
   };
 }
 
+interface ProviderRevenue {
+  totalBookings: number;
+  activeBookings: number;
+  completedBookings: number;
+  cancelledBookings: number;
+  totalEarnings: number;
+  completedEarnings: number;
+  paidAmount: number;
+  pendingAmount: number;
+  paymentStatus: 'paid' | 'pending';
+  lastPaymentDate?: string | null;
+}
+
 interface Provider {
   _id: string;
   name: string;
   phone: string;
+  category?: string;
   services?: string[];
   isApproved: boolean;
   isAvailable: boolean;
   rating?: number;
+  revenue?: ProviderRevenue;
 }
 
 interface UserRow {
@@ -74,6 +89,10 @@ interface ContactRow {
 interface AnalyticsData {
   todayBookings?: number;
   totalRevenue?: number;
+  completedRevenue?: number;
+  providerTotalRevenue?: number;
+  totalPaid?: number;
+  totalPending?: number;
   monthlyBookings?: number;
   cancellationRate?: number | null;
 }
@@ -205,7 +224,7 @@ export default function AdminPage() {
   }, [isAuthenticated, isLoading, loadAdminData, router]);
 
   if (isLoading || loading) {
-    return <div className="flex min-h-screen items-center justify-center text-slate-500">Loading admin dashboard...</div>;
+    return <div className="flex min-h-screen items-center justify-center text-slate-500 dark:text-slate-300">Loading admin dashboard...</div>;
   }
 
   const claimAdminAccess = async () => {
@@ -230,12 +249,12 @@ export default function AdminPage() {
   if (!authorized) {
     return (
       <div className="min-h-screen px-4 py-10 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-3xl rounded-[30px] bg-white/90 p-8 text-center shadow-xl shadow-slate-100">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-50 text-amber-600">
+        <div className="mx-auto max-w-3xl rounded-[30px] border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-8 text-center shadow-xl shadow-slate-100 dark:shadow-none">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400">
             <ShieldCheck className="h-8 w-8" />
           </div>
-          <h1 className="mt-6 text-3xl font-semibold text-slate-950">Admin access needed</h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600">
+          <h1 className="mt-6 text-3xl font-semibold text-slate-950 dark:text-white">Admin access needed</h1>
+          <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-300">
             {message || 'Your account is logged in, but it is not marked as admin yet.'}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
@@ -247,7 +266,7 @@ export default function AdminPage() {
             </button>
             <button
               onClick={() => router.push('/')}
-              className="rounded-full border border-slate-300 px-6 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-full border border-slate-300 dark:border-white/20 px-6 py-3 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10"
             >
               Go home
             </button>
@@ -258,9 +277,9 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen px-4 py-10 sm:px-6 lg:px-8">
+    <div className="min-h-screen px-3 py-6 sm:px-6 sm:py-10 lg:px-8">
       <div className="mx-auto max-w-7xl">
-        <section className="rounded-[32px] bg-slate-950 p-8 text-white shadow-2xl shadow-slate-200">
+        <section className="rounded-[28px] sm:rounded-[32px] bg-slate-950 border border-slate-800 dark:border-white/10 p-5 sm:p-8 text-white shadow-2xl shadow-slate-200 dark:shadow-black/40">
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div className="flex items-start gap-4">
               <Link href="/admin/settings" title="Edit profile & photo" className="group relative shrink-0">
@@ -315,82 +334,119 @@ export default function AdminPage() {
             <Link
               key={href}
               href={href}
-              className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"
+              className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-4 text-center shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 dark:hover:border-blue-500/50 hover:shadow-md"
             >
-              <Icon className="h-5 w-5 text-blue-600" />
-              <span className="text-xs font-bold text-slate-800">{label}</span>
+              <Icon className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-100">{label}</span>
             </Link>
           ))}
         </section>
 
 
         {stats && (
-          <section className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <section className="mt-8 grid gap-4 sm:gap-5 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {statCards.map(({ key, label, icon: Icon }) => (
-              <div key={key} className="rounded-[24px] border border-black/5 bg-white/90 p-5 shadow-lg shadow-slate-100">
-                <Icon className="h-5 w-5 text-blue-700" />
-                <p className="mt-4 text-3xl font-semibold text-slate-950">{stats[key]}</p>
-                <p className="mt-1 text-sm text-slate-500">{label}</p>
+              <div key={key} className="rounded-[24px] border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 shadow-lg shadow-slate-100 dark:shadow-none">
+                <Icon className="h-5 w-5 text-blue-700 dark:text-blue-400" />
+                <p className="mt-4 text-2xl sm:text-3xl font-semibold text-slate-950 dark:text-white">{stats[key]}</p>
+                <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">{label}</p>
               </div>
             ))}
           </section>
         )}
 
         {analytics && (
-          <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-[24px] border border-black/5 bg-white/90 p-5 shadow-lg shadow-slate-100">
-              <CalendarDays className="h-5 w-5 text-orange-500" />
-              <p className="mt-4 text-3xl font-semibold text-slate-950">{analytics.todayBookings ?? '—'}</p>
-              <p className="mt-1 text-sm text-slate-500">Today&apos;s Bookings</p>
+          <section className="mt-6 space-y-4">
+            <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-[24px] border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 shadow-lg shadow-slate-100 dark:shadow-none">
+                <CalendarDays className="h-5 w-5 text-orange-500 dark:text-orange-400" />
+                <p className="mt-3 text-2xl sm:text-3xl font-semibold text-slate-950 dark:text-white">{analytics.todayBookings ?? 0}</p>
+                <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">Today&apos;s Bookings</p>
+              </div>
+              <div className="rounded-[24px] border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 shadow-lg shadow-slate-100 dark:shadow-none">
+                <IndianRupee className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                <p className="mt-3 text-2xl sm:text-3xl font-semibold text-slate-950 dark:text-white">₹{(analytics.totalRevenue ?? 0).toLocaleString('en-IN')}</p>
+                <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">Total Revenue (excl. cancelled)</p>
+              </div>
+              <div className="rounded-[24px] border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 shadow-lg shadow-slate-100 dark:shadow-none">
+                <BadgeCheck className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                <p className="mt-3 text-2xl sm:text-3xl font-semibold text-slate-950 dark:text-white">{analytics.monthlyBookings ?? 0}</p>
+                <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">This Month</p>
+              </div>
+              <div className="rounded-[24px] border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 shadow-lg shadow-slate-100 dark:shadow-none">
+                <CircleAlert className="h-5 w-5 text-rose-500 dark:text-rose-400" />
+                <p className="mt-3 text-2xl sm:text-3xl font-semibold text-slate-950 dark:text-white">{analytics.cancellationRate != null ? `${analytics.cancellationRate}%` : '0%'}</p>
+                <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">Cancellation Rate</p>
+              </div>
             </div>
-            <div className="rounded-[24px] border border-black/5 bg-white/90 p-5 shadow-lg shadow-slate-100">
-              <ClipboardList className="h-5 w-5 text-emerald-600" />
-              <p className="mt-4 text-3xl font-semibold text-slate-950">₹{analytics.totalRevenue ?? '—'}</p>
-              <p className="mt-1 text-sm text-slate-500">Total Revenue</p>
-            </div>
-            <div className="rounded-[24px] border border-black/5 bg-white/90 p-5 shadow-lg shadow-slate-100">
-              <BadgeCheck className="h-5 w-5 text-blue-600" />
-              <p className="mt-4 text-3xl font-semibold text-slate-950">{analytics.monthlyBookings ?? '—'}</p>
-              <p className="mt-1 text-sm text-slate-500">This Month</p>
-            </div>
-            <div className="rounded-[24px] border border-black/5 bg-white/90 p-5 shadow-lg shadow-slate-100">
-              <CircleAlert className="h-5 w-5 text-rose-500" />
-              <p className="mt-4 text-3xl font-semibold text-slate-950">{analytics.cancellationRate != null ? `${analytics.cancellationRate}%` : '—'}</p>
-              <p className="mt-1 text-sm text-slate-500">Cancellation Rate</p>
+
+            <div className="rounded-[24px] border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 shadow-lg shadow-slate-100 dark:shadow-none">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400">
+                    <Wallet className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base sm:text-lg font-bold text-slate-950 dark:text-white">Provider Revenue &amp; Payouts</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Live totals synced with MongoDB bookings. Cancelled bookings are excluded.</p>
+                  </div>
+                </div>
+                <Link
+                  href="/admin/providers"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 transition self-start sm:self-auto"
+                >
+                  <span>Manage Payouts</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0f1419] p-4">
+                  <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Provider Revenue</p>
+                  <p className="mt-1 text-xl font-black text-slate-950 dark:text-white">₹{(analytics.providerTotalRevenue ?? 0).toLocaleString('en-IN')}</p>
+                </div>
+                <div className="rounded-2xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 p-4">
+                  <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Amount Paid</p>
+                  <p className="mt-1 text-xl font-black text-emerald-800 dark:text-emerald-300">₹{(analytics.totalPaid ?? 0).toLocaleString('en-IN')}</p>
+                </div>
+                <div className="rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 p-4">
+                  <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">Amount Pending</p>
+                  <p className="mt-1 text-xl font-black text-amber-800 dark:text-amber-300">₹{(analytics.totalPending ?? 0).toLocaleString('en-IN')}</p>
+                </div>
+              </div>
             </div>
           </section>
         )}
 
         {message && (
-          <div className="mt-6 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          <div className="mt-6 rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
             {message}
           </div>
         )}
 
         <section className="mt-8 grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)]">
-          <div className="min-w-0 rounded-[28px] bg-white/90 p-5 sm:p-6 shadow-xl shadow-slate-100">
-            <h2 className="text-2xl font-semibold text-slate-950">Recent bookings</h2>
+          <div className="min-w-0 rounded-[28px] border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 sm:p-6 shadow-xl shadow-slate-100 dark:shadow-none">
+            <h2 className="text-2xl font-semibold text-slate-950 dark:text-white">Recent bookings</h2>
             <div className="mt-5 space-y-4">
               {bookings.length === 0 ? (
-                <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">No bookings found yet.</p>
+                <p className="rounded-2xl bg-slate-50 dark:bg-[#0f1419] p-4 text-sm text-slate-600 dark:text-slate-300">No bookings found yet.</p>
               ) : (
                 bookings.map((booking) => (
-                  <div key={booking._id} className="rounded-2xl border border-black/5 bg-slate-50 p-4">
+                  <div key={booking._id} className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50 dark:bg-[#0f1419] p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div>
-                        <h3 className="font-semibold text-slate-950">
+                        <h3 className="font-semibold text-slate-950 dark:text-white">
                           {servicesById[booking.serviceType]?.icon || '🧰'} {servicesById[booking.serviceType]?.name || booking.serviceType}
                         </h3>
-                        <p className="mt-1 text-sm text-slate-600">
+                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
                           {booking.customerName || booking.user?.username || 'Customer'} · {booking.user?.email || 'No email'}
                         </p>
                         
                         {/* Customer Phone */}
-                        <div className="mt-2 flex items-center gap-2">
-                          <span className="text-xs font-semibold text-slate-500">Customer Phone:</span>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Customer Phone:</span>
                           <a
                             href={`tel:${booking.customerPhone || booking.user?.mobile}`}
-                            className="rounded-lg bg-blue-50 px-2 py-0.5 font-mono text-xs font-bold text-blue-700 hover:underline"
+                            className="rounded-lg bg-blue-50 dark:bg-blue-500/15 px-2 py-0.5 font-mono text-xs font-bold text-blue-700 dark:text-blue-300 hover:underline"
                           >
                             📞 {booking.customerPhone || booking.user?.mobile || 'Not provided'}
                           </a>
@@ -398,12 +454,12 @@ export default function AdminPage() {
 
                         {/* Assigned Provider */}
                         {booking.provider && (
-                          <div className="mt-1.5 flex items-center gap-2">
-                            <span className="text-xs font-semibold text-slate-500">Assigned Specialist:</span>
-                            <span className="text-xs font-bold text-slate-800">{booking.provider.name}</span>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Assigned Specialist:</span>
+                            <span className="text-xs font-bold text-slate-800 dark:text-slate-100">{booking.provider.name}</span>
                             <a
                               href={`tel:${booking.provider.phone}`}
-                              className="font-mono text-xs font-bold text-emerald-700 hover:underline"
+                              className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline"
                             >
                               ({booking.provider.phone})
                             </a>
@@ -411,11 +467,11 @@ export default function AdminPage() {
                         )}
                       </div>
                       <div className="flex flex-col gap-2 sm:items-end">
-                        <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">{booking.status}</span>
+                        <span className="rounded-full bg-blue-50 dark:bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-700 dark:text-blue-300">{booking.status}</span>
                         <select
                           value={booking.status}
                           onChange={(event) => void updateBookingStatus(booking._id, event.target.value)}
-                          className="rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 outline-none transition focus:border-blue-500"
+                          className="rounded-full border border-slate-200 dark:border-white/15 bg-white dark:bg-[#1c2333] px-3 py-2 text-xs font-medium text-slate-700 dark:text-slate-100 outline-none transition focus:border-blue-500"
                         >
                           {bookingStatuses.map((status) => (
                             <option key={status} value={status}>
@@ -427,9 +483,9 @@ export default function AdminPage() {
                     </div>
 
                     {/* Exact Location & Google Maps Link */}
-                    <div className="mt-3 rounded-2xl bg-white px-4 py-3 text-sm leading-6 text-slate-600">
-                      <div className="flex items-center justify-between">
-                        <p className="font-semibold text-slate-900">📍 Exact Service Location</p>
+                    <div className="mt-3 rounded-2xl border border-slate-200/70 dark:border-white/10 bg-white dark:bg-[#161b22] px-4 py-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-semibold text-slate-900 dark:text-white">📍 Exact Service Location</p>
                         {booking.address?.fullAddress && (
                           <a
                             href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
@@ -437,13 +493,13 @@ export default function AdminPage() {
                             )}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline"
+                            className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
                           >
                             🗺️ Open in Google Maps
                           </a>
                         )}
                       </div>
-                      <p className="mt-1 text-slate-700">
+                      <p className="mt-1 text-slate-700 dark:text-slate-200">
                         {booking.address?.fullAddress || 'Address not available'}
                         {booking.address?.landmark ? `, Near ${booking.address.landmark}` : ''}
                         {booking.address?.city ? `, ${booking.address.city}` : ''}
@@ -451,7 +507,7 @@ export default function AdminPage() {
                       </p>
                     </div>
 
-                    <p className="mt-3 inline-flex items-center gap-2 text-xs text-slate-500">
+                    <p className="mt-3 inline-flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                       <CalendarDays className="h-3.5 w-3.5" />
                       {new Date(booking.createdAt).toLocaleDateString()}
                     </p>
@@ -462,61 +518,71 @@ export default function AdminPage() {
           </div>
 
           <div className="space-y-6">
-            <div className="rounded-[28px] bg-white/90 p-6 shadow-xl shadow-slate-100">
-              <h2 className="text-2xl font-semibold text-slate-950">Providers</h2>
+            <div className="rounded-[28px] border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161b22] p-6 shadow-xl shadow-slate-100 dark:shadow-none">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-2xl font-semibold text-slate-950 dark:text-white">Providers</h2>
+                <Link href="/admin/providers" className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">
+                  View all ({providers.length})
+                </Link>
+              </div>
               <div className="mt-5 space-y-3">
                 {providers.slice(0, 6).map((provider) => (
-                  <div key={provider._id} className="rounded-2xl border border-black/5 bg-slate-50 p-4">
+                  <div key={provider._id} className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50 dark:bg-[#0f1419] p-4">
                     <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="font-semibold text-slate-950">{provider.name}</h3>
-                        <p className="mt-1 text-sm text-slate-600">{provider.phone}</p>
+                      <div className="min-w-0">
+                        <h3 className="font-semibold text-slate-950 dark:text-white truncate">{provider.name}</h3>
+                        <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{provider.phone}{provider.category ? ` · ${provider.category}` : ''}</p>
                       </div>
-                      <span className={`rounded-full px-3 py-1 text-xs font-medium ${provider.isApproved ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${provider.isApproved ? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300'}`}>
                         {provider.isApproved ? 'Approved' : 'Pending'}
                       </span>
                     </div>
-                    <p className="mt-2 text-xs text-slate-500">{provider.services?.join(', ') || 'No services listed'}</p>
-                  </div>
-                ))}
-                {providers.length === 0 && <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">No providers found yet.</p>}
-              </div>
-            </div>
-
-            <div className="rounded-[28px] bg-white/90 p-6 shadow-xl shadow-slate-100">
-              <h2 className="text-2xl font-semibold text-slate-950">Users</h2>
-              <div className="mt-5 space-y-3">
-                {users.slice(0, 6).map((user) => (
-                  <div key={user._id} className="rounded-2xl border border-black/5 bg-slate-50 p-4">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="font-semibold text-slate-950">{user.username}</h3>
-                        <p className="mt-1 text-sm text-slate-600">{user.email}</p>
-                      </div>
-                      {user.isAdmin && <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">Admin</span>}
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <span>{provider.revenue?.totalBookings ?? 0} bookings · ₹{(provider.revenue?.totalEarnings ?? 0).toLocaleString('en-IN')}</span>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${provider.revenue?.paymentStatus === 'paid' ? 'bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300' : 'bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300'}`}>
+                        {provider.revenue?.paymentStatus === 'paid' ? 'Paid' : 'Pending'}
+                      </span>
                     </div>
                   </div>
                 ))}
-                {users.length === 0 && <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">No users found yet.</p>}
+                {providers.length === 0 && <p className="rounded-2xl bg-slate-50 dark:bg-[#0f1419] p-4 text-sm text-slate-600 dark:text-slate-300">No providers found yet.</p>}
               </div>
             </div>
 
-            <div className="rounded-[28px] bg-white/90 p-6 shadow-xl shadow-slate-100">
-              <h2 className="text-2xl font-semibold text-slate-950">Recent contacts</h2>
+            <div className="rounded-[28px] border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161b22] p-6 shadow-xl shadow-slate-100 dark:shadow-none">
+              <h2 className="text-2xl font-semibold text-slate-950 dark:text-white">Users</h2>
+              <div className="mt-5 space-y-3">
+                {users.slice(0, 6).map((user) => (
+                  <div key={user._id} className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50 dark:bg-[#0f1419] p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="font-semibold text-slate-950 dark:text-white truncate">{user.username}</h3>
+                        <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 truncate">{user.email}</p>
+                      </div>
+                      {user.isAdmin && <span className="shrink-0 rounded-full bg-blue-50 dark:bg-blue-500/15 px-3 py-1 text-xs font-medium text-blue-700 dark:text-blue-300">Admin</span>}
+                    </div>
+                  </div>
+                ))}
+                {users.length === 0 && <p className="rounded-2xl bg-slate-50 dark:bg-[#0f1419] p-4 text-sm text-slate-600 dark:text-slate-300">No users found yet.</p>}
+              </div>
+            </div>
+
+            <div className="rounded-[28px] border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#161b22] p-6 shadow-xl shadow-slate-100 dark:shadow-none">
+              <h2 className="text-2xl font-semibold text-slate-950 dark:text-white">Recent contacts</h2>
               <div className="mt-5 space-y-3">
                 {contacts.length === 0 ? (
-                  <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">No contact messages yet.</p>
+                  <p className="rounded-2xl bg-slate-50 dark:bg-[#0f1419] p-4 text-sm text-slate-600 dark:text-slate-300">No contact messages yet.</p>
                 ) : (
                   contacts.slice(0, 6).map((c) => (
-                    <div key={c._id} className="rounded-2xl border border-black/5 bg-slate-50 p-4">
+                    <div key={c._id} className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-slate-50 dark:bg-[#0f1419] p-4">
                       <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <h3 className="font-semibold text-slate-950">{c.name} · {c.topic}</h3>
-                          <p className="mt-1 text-sm text-slate-600">{c.email} · {c.phone}</p>
+                        <div className="min-w-0">
+                          <h3 className="font-semibold text-slate-950 dark:text-white truncate">{c.name} · {c.topic}</h3>
+                          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300 truncate">{c.email} · {c.phone}</p>
                         </div>
-                        <span className="text-xs text-slate-500">{new Date(c.createdAt).toLocaleDateString()}</span>
+                        <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">{new Date(c.createdAt).toLocaleDateString()}</span>
                       </div>
-                      <p className="mt-2 text-sm text-slate-600">{c.message.length > 120 ? `${c.message.slice(0, 120)}...` : c.message}</p>
+                      <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{c.message.length > 120 ? `${c.message.slice(0, 120)}...` : c.message}</p>
                     </div>
                   ))
                 )}

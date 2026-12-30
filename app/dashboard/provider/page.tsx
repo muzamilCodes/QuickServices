@@ -33,7 +33,8 @@ import {
   X,
   Sparkles,
   Check,
-  RefreshCw
+  RefreshCw,
+  Wallet
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuthStore } from '@/store/authStore';
@@ -97,6 +98,29 @@ interface ProviderProfile {
   completedBookings: number;
 }
 
+interface PayoutRecord {
+  _id?: string;
+  amount: number;
+  paymentDate?: string | null;
+  status: 'paid' | 'pending';
+  method?: string;
+  notes?: string;
+}
+
+interface RevenueSummary {
+  totalBookings: number;
+  activeBookings: number;
+  completedBookings: number;
+  cancelledBookings: number;
+  totalEarnings: number;
+  completedEarnings: number;
+  paidAmount: number;
+  pendingAmount: number;
+  paymentStatus: 'paid' | 'pending';
+  lastPaymentDate?: string | null;
+  payouts?: PayoutRecord[];
+}
+
 interface BookingItem {
   _id: string;
   serviceType: string;
@@ -108,6 +132,9 @@ interface BookingItem {
   preferredTime?: string;
   status: string;
   amount?: number;
+  providerEarnings?: number;
+  isRevenueExcluded?: boolean;
+  paymentStatus?: 'pending' | 'paid' | 'failed';
   createdAt: string;
 }
 
@@ -134,6 +161,8 @@ export default function ProviderDashboardPage() {
   const [provider, setProvider] = useState<ProviderProfile | null>(null);
   const [assignedBookings, setAssignedBookings] = useState<BookingItem[]>([]);
   const [availableBookings, setAvailableBookings] = useState<BookingItem[]>([]);
+  const [revenueSummary, setRevenueSummary] = useState<RevenueSummary | null>(null);
+  const [showPayoutHistory, setShowPayoutHistory] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -342,6 +371,9 @@ export default function ProviderDashboardPage() {
       if (bookData.success) {
         setAssignedBookings(bookData.assignedBookings || []);
         setAvailableBookings(bookData.availableBookings || []);
+        if (bookData.revenueSummary) {
+          setRevenueSummary(bookData.revenueSummary);
+        }
       }
     } catch (err) {
       console.error(err);
@@ -885,6 +917,31 @@ export default function ProviderDashboardPage() {
   const activeBookingsCount = assignedBookings.filter((b) => activeStatuses.includes(b.status)).length;
   const completedBookingsCount = assignedBookings.filter((b) => b.status === 'completed').length;
   const cancelledBookingsCount = assignedBookings.filter((b) => b.status === 'cancelled').length;
+  const formatMoney = (val?: number) => `₹${Math.round(Number(val) || 0).toLocaleString('en-IN')}`;
+  const effectiveRevenue: RevenueSummary = revenueSummary || (() => {
+    const nonCancelled = assignedBookings.filter((b) => b.status !== 'cancelled');
+    const totalEarnings = nonCancelled.reduce((sum, b) => sum + Math.max(0, Number(b.amount) || 0), 0);
+    const completedEarnings = assignedBookings
+      .filter((b) => b.status === 'completed')
+      .reduce((sum, b) => sum + Math.max(0, Number(b.amount) || 0), 0);
+    const paidAmount = nonCancelled
+      .filter((b) => b.paymentStatus === 'paid')
+      .reduce((sum, b) => sum + Math.max(0, Number(b.amount) || 0), 0);
+    const pendingAmount = Math.max(0, totalEarnings - paidAmount);
+    return {
+      totalBookings: assignedBookings.length,
+      activeBookings: activeBookingsCount,
+      completedBookings: completedBookingsCount,
+      cancelledBookings: cancelledBookingsCount,
+      totalEarnings,
+      completedEarnings,
+      paidAmount,
+      pendingAmount,
+      paymentStatus: totalEarnings > 0 && pendingAmount === 0 ? 'paid' : 'pending',
+      lastPaymentDate: null,
+      payouts: [],
+    };
+  })();
   const visibleAvailableBookings = availableBookings.filter((req) => !dismissedRequestIds.includes(req._id));
   const filteredAssignedBookings = assignedBookings.filter((b) => {
     if (bookingFilter === 'active') return activeStatuses.includes(b.status);
@@ -967,24 +1024,24 @@ export default function ProviderDashboardPage() {
                 <span>{provider?.isAvailable ? 'STATUS: ONLINE (Accepting Jobs)' : 'STATUS: OFFLINE (Paused)'}</span>
               </button>
 
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3 bg-white/10 rounded-2xl p-3 backdrop-blur text-center text-xs">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-y-3 gap-x-2 sm:gap-3 bg-white/10 rounded-2xl p-3 backdrop-blur text-center text-xs w-full sm:w-auto">
                 <div className="px-2.5 sm:px-3">
                   <p className="text-slate-300 font-semibold">Active Jobs</p>
                   <p className="text-xl font-black text-white">{activeBookingsCount}</p>
                 </div>
-                <div className="h-8 w-px bg-white/20" />
+                <div className="hidden sm:block h-8 w-px bg-white/20" />
                 <div className="px-2.5 sm:px-3">
                   <p className="text-slate-300 font-semibold">Completed</p>
                   <p className="text-xl font-black text-sky-300">{completedBookingsCount}</p>
                 </div>
-                <div className="h-8 w-px bg-white/20" />
+                <div className="hidden sm:block h-8 w-px bg-white/20" />
                 <div className="px-2.5 sm:px-3">
                   <p className="text-slate-300 font-semibold">Services</p>
                   <p className="text-xl font-black text-emerald-300">
                     {(provider?.services?.length || 0) + (provider?.customServices?.length || 0)}
                   </p>
                 </div>
-                <div className="h-8 w-px bg-white/20" />
+                <div className="hidden sm:block h-8 w-px bg-white/20" />
                 <div className="px-2.5 sm:px-3">
                   <p className="text-slate-300 font-semibold">Rating</p>
                   {provider?.totalRatings && provider.totalRatings > 0 ? (
@@ -1007,7 +1064,7 @@ export default function ProviderDashboardPage() {
               onClick={() => setActiveTab('bookings')}
               className={`rounded-full px-5 py-2 text-xs font-bold transition ${
                 activeTab === 'bookings'
-                  ? 'bg-white text-slate-950 shadow-md'
+                  ? 'bg-blue-600 text-white shadow-md'
                   : 'bg-white/10 text-white hover:bg-white/20'
               }`}
             >
@@ -1028,7 +1085,7 @@ export default function ProviderDashboardPage() {
               onClick={() => setActiveTab('profile')}
               className={`rounded-full px-5 py-2 text-xs font-bold transition ${
                 activeTab === 'profile'
-                  ? 'bg-white text-slate-950 shadow-md'
+                  ? 'bg-blue-600 text-white shadow-md'
                   : 'bg-white/10 text-white hover:bg-white/20'
               }`}
             >
@@ -1085,6 +1142,92 @@ export default function ProviderDashboardPage() {
         {/* ==================== TAB 1: BOOKINGS ==================== */}
         {activeTab === 'bookings' && (
           <div className="space-y-8">
+
+            {/* Revenue & Payout Summary (Synced with Admin Dashboard) */}
+            <section className="rounded-3xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] p-5 sm:p-6 shadow-md space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400">
+                    <Wallet className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-lg font-extrabold text-slate-950 dark:text-white">Revenue &amp; Earnings Summary</h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Live totals synced with QuickServices Admin. Cancelled bookings are excluded.
+                    </p>
+                  </div>
+                </div>
+                <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-black uppercase ${
+                  effectiveRevenue.paymentStatus === 'paid'
+                    ? 'bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30'
+                    : 'bg-amber-100 text-amber-800 border border-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30'
+                }`}>
+                  {effectiveRevenue.paymentStatus === 'paid' ? 'Payout Status: Paid' : 'Payout Status: Pending'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0f1419] p-4">
+                  <p className="text-[11px] font-bold uppercase text-slate-500 dark:text-slate-400">Total Earnings</p>
+                  <p className="mt-1.5 text-2xl font-black text-slate-950 dark:text-white font-mono">{formatMoney(effectiveRevenue.totalEarnings)}</p>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    {effectiveRevenue.totalBookings - effectiveRevenue.cancelledBookings} billable booking{effectiveRevenue.totalBookings - effectiveRevenue.cancelledBookings === 1 ? '' : 's'}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-blue-200 dark:border-blue-500/30 bg-blue-50/70 dark:bg-blue-500/10 p-4">
+                  <p className="text-[11px] font-bold uppercase text-blue-700 dark:text-blue-300">Completed Earnings</p>
+                  <p className="mt-1.5 text-2xl font-black text-blue-800 dark:text-blue-300 font-mono">{formatMoney(effectiveRevenue.completedEarnings)}</p>
+                  <p className="mt-0.5 text-[11px] text-blue-700/80 dark:text-blue-300/80">
+                    {effectiveRevenue.completedBookings} completed job{effectiveRevenue.completedBookings === 1 ? '' : 's'}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 p-4">
+                  <p className="text-[11px] font-bold uppercase text-emerald-700 dark:text-emerald-300">Paid Earnings</p>
+                  <p className="mt-1.5 text-2xl font-black text-emerald-800 dark:text-emerald-300 font-mono">{formatMoney(effectiveRevenue.paidAmount)}</p>
+                  <p className="mt-0.5 text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
+                    {effectiveRevenue.lastPaymentDate ? `Last paid ${formatPreferredDate(effectiveRevenue.lastPaymentDate)}` : 'No payouts recorded yet'}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 p-4">
+                  <p className="text-[11px] font-bold uppercase text-amber-700 dark:text-amber-300">Pending Earnings</p>
+                  <p className="mt-1.5 text-2xl font-black text-amber-800 dark:text-amber-300 font-mono">{formatMoney(effectiveRevenue.pendingAmount)}</p>
+                  <p className="mt-0.5 text-[11px] text-amber-700/80 dark:text-amber-300/80">
+                    {effectiveRevenue.cancelledBookings > 0 ? `${effectiveRevenue.cancelledBookings} cancelled excluded` : 'Awaiting settlement'}
+                  </p>
+                </div>
+              </div>
+
+              {effectiveRevenue.payouts && effectiveRevenue.payouts.length > 0 && (
+                <div className="pt-2 border-t border-slate-100 dark:border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setShowPayoutHistory((v) => !v)}
+                    className="text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline"
+                  >
+                    {showPayoutHistory ? 'Hide Payout History' : `View Payout History (${effectiveRevenue.payouts.length})`}
+                  </button>
+                  {showPayoutHistory && (
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {effectiveRevenue.payouts.map((entry, idx) => (
+                        <div key={entry._id || idx} className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0f1419] px-3.5 py-2.5 text-xs flex items-start justify-between gap-2">
+                          <div>
+                            <p className="font-black text-emerald-700 dark:text-emerald-400 font-mono">{formatMoney(entry.amount)}</p>
+                            <p className="text-[11px] uppercase text-slate-600 dark:text-slate-300">{entry.method?.replaceAll('_', ' ') || 'upi'}</p>
+                            {entry.notes && <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{entry.notes}</p>}
+                          </div>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                            {entry.paymentDate ? formatPreferredDate(entry.paymentDate) : '—'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
             
             {/* 1. Assigned Jobs */}
             <div>
@@ -1181,17 +1324,43 @@ export default function ProviderDashboardPage() {
                           </span>
                         </div>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-slate-500">Preferred Slot:</span>
-                          <span className="font-medium text-slate-800 text-right">
+                          <span className="text-slate-500 dark:text-slate-400">Preferred Slot:</span>
+                          <span className="font-medium text-slate-800 dark:text-slate-100 text-right">
                             {formatPreferredDate(b.preferredDate)} • {b.preferredTime || 'ASAP'}
                           </span>
                         </div>
-                        {typeof b.amount === 'number' && b.amount > 0 && (
-                          <div className="flex items-center justify-between pt-1 border-t border-slate-200">
-                            <span className="font-bold text-slate-600">Earnings / Price:</span>
-                            <span className="font-extrabold text-emerald-600 font-mono">₹{b.amount}</span>
+                        {b.description && (
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-slate-500 dark:text-slate-400 shrink-0">Details:</span>
+                            <span className="font-medium text-slate-700 dark:text-slate-200 text-right max-w-[240px] break-words">
+                              {b.description}
+                            </span>
                           </div>
                         )}
+                        <div className="grid grid-cols-3 gap-2 pt-2 mt-1 border-t border-slate-200 dark:border-white/10 text-center">
+                          <div className="rounded-lg bg-white dark:bg-[#161b22] border border-slate-200/70 dark:border-white/10 p-1.5">
+                            <span className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Service Amt</span>
+                            <span className="font-extrabold text-slate-900 dark:text-white font-mono">{formatMoney(b.amount)}</span>
+                          </div>
+                          <div className="rounded-lg bg-white dark:bg-[#161b22] border border-slate-200/70 dark:border-white/10 p-1.5">
+                            <span className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Your Earnings</span>
+                            <span className={`font-extrabold font-mono ${b.status === 'cancelled' ? 'text-rose-500 line-through' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                              {b.status === 'cancelled' ? '₹0' : formatMoney(b.providerEarnings ?? b.amount)}
+                            </span>
+                          </div>
+                          <div className="rounded-lg bg-white dark:bg-[#161b22] border border-slate-200/70 dark:border-white/10 p-1.5">
+                            <span className="block text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Payment</span>
+                            <span className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-black uppercase ${
+                              b.status === 'cancelled'
+                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300'
+                                : b.paymentStatus === 'paid'
+                                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                                  : 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300'
+                            }`}>
+                              {b.status === 'cancelled' ? 'Excluded' : b.paymentStatus === 'paid' ? 'Paid' : 'Pending'}
+                            </span>
+                          </div>
+                        </div>
                       </div>
 
                       {/* Contact & Navigation Buttons */}

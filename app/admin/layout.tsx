@@ -21,6 +21,7 @@ import {
 import { useAuthStore } from '@/store/authStore';
 import UserAvatar from '@/components/UserAvatar';
 import InstallAppButton from '@/components/InstallAppButton';
+import ThemeToggle from '@/components/ThemeToggle';
 
 const NAV_ITEMS = [
   { href: '/admin', label: 'Dashboard', icon: LayoutDashboard, exact: true },
@@ -67,7 +68,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   if (isLoading || !isAuthenticated) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-slate-500">
+      <div className="flex min-h-screen items-center justify-center bg-[#f1f5f9] text-slate-500 dark:bg-[#090d14] dark:text-slate-300">
         Loading admin panel...
       </div>
     );
@@ -95,39 +96,40 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     });
 
   return (
-    <div className="min-h-screen bg-[#f1f5f9] text-slate-800 antialiased font-sans flex flex-col">
+    <div className="min-h-screen bg-[#f1f5f9] text-slate-800 dark:bg-[#090d14] dark:text-slate-100 antialiased font-sans flex flex-col">
       {/* ── TOP NAVBAR ─────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-40 bg-white border-b border-slate-200/80 shadow-sm">
-        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-40 bg-white dark:bg-[#0d1117] border-b border-slate-200/80 dark:border-white/10 shadow-sm">
+        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100"
+              className="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-white/10 shrink-0"
               aria-label="Toggle menu"
             >
               <Menu className="h-6 w-6" />
             </button>
 
-            <Link href="/admin" className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-slate-900 to-blue-800 shadow-md shadow-blue-900/25 text-white">
+            <Link href="/admin" className="flex items-center gap-2.5 min-w-0">
+              <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-slate-900 to-blue-800 shadow-md shadow-blue-900/25 text-white">
                 <ShieldCheck className="h-5 w-5" />
               </div>
-              <div>
-                <span className="text-lg font-black tracking-tight text-slate-950">QuickServices</span>
-                <span className="block text-[10px] font-semibold text-slate-400 -mt-1 tracking-wide">Admin Panel</span>
+              <div className="min-w-0">
+                <span className="block truncate text-base sm:text-lg font-black tracking-tight text-slate-950 dark:text-white">QuickServices</span>
+                <span className="block text-[10px] font-semibold text-slate-500 dark:text-slate-400 -mt-1 tracking-wide">Admin Panel</span>
               </div>
             </Link>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 rounded-full p-1 pl-1.5 pr-1 sm:pr-3">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <ThemeToggle />
             <InstallAppButton variant="mobile-icon" className="hidden sm:inline-flex" />
-            <Link href="/admin/settings" className="flex items-center gap-2.5 rounded-full transition hover:opacity-80" title="Edit profile & photo">
+            <Link href="/admin/settings" className="flex items-center gap-2.5 rounded-full transition hover:opacity-80 pl-0.5" title="Edit profile & photo">
               <UserAvatar
                 src={user?.profilePic}
                 name={adminName}
-                className="h-9 w-9 rounded-full border-2 border-white shadow-sm ring-1 ring-slate-200"
+                className="h-9 w-9 rounded-full border-2 border-white dark:border-slate-700 shadow-sm ring-1 ring-slate-200 dark:ring-white/15"
               />
-              <span className="hidden sm:inline text-sm font-bold text-slate-900">{adminName}</span>
+              <span className="hidden sm:inline text-sm font-bold text-slate-900 dark:text-slate-100">{adminName}</span>
             </Link>
           </div>
         </div>
@@ -191,7 +193,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         )}
 
         {/* Main Content Area */}
-        <main className="flex-1 min-w-0 overflow-y-auto">{children}</main>
+        <main className="flex-1 min-w-0 overflow-x-clip overflow-y-auto">{children}</main>
       </div>
     </div>
   );
