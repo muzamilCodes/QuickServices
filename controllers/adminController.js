@@ -220,7 +220,10 @@ exports.getAllBookings = async (req, res) => {
                 { customerPhone: new RegExp(term, 'i') },
                 { serviceType: new RegExp(term, 'i') },
                 { 'address.fullAddress': new RegExp(term, 'i') },
-                { 'address.city': new RegExp(term, 'i') }
+                { 'address.city': new RegExp(term, 'i') },
+                { 'address.district': new RegExp(term, 'i') },
+                { 'address.area': new RegExp(term, 'i') },
+                { 'address.landmark': new RegExp(term, 'i') }
             ];
         }
 
@@ -271,8 +274,17 @@ exports.updateBookingStatus = async (req, res) => {
         const previousStatus = booking.status;
         booking.status = status;
         if (providerId) booking.provider = providerId;
+        if (status === 'arrived' && !booking.arrivedAt) booking.arrivedAt = new Date();
         if (status === 'completed' && !booking.completedAt) booking.completedAt = new Date();
         if (status === 'cancelled' && !booking.cancelledAt) booking.cancelledAt = new Date();
+        if (status === 'rejected' && !booking.rejectedAt) booking.rejectedAt = new Date();
+        booking.statusHistory = booking.statusHistory || [];
+        booking.statusHistory.push({
+            status,
+            note: reason ? `Admin: ${reason}` : `Updated to ${status} by Admin`,
+            updatedByRole: 'admin',
+            updatedAt: new Date()
+        });
         await booking.save();
 
         if (status === 'completed' && booking.provider) {
@@ -463,7 +475,7 @@ exports.rescheduleBooking = async (req, res) => {
                 provider: booking.provider._id,
                 preferredDate: { $gte: startOfDay, $lte: endOfDay },
                 preferredTime,
-                status: { $in: ['accepted', 'on-the-way', 'in-progress'] }
+                status: { $in: ['accepted', 'on-the-way', 'arrived', 'in-progress'] }
             });
 
             if (conflict) {
@@ -476,6 +488,15 @@ exports.rescheduleBooking = async (req, res) => {
 
         booking.preferredDate = new Date(preferredDate);
         booking.preferredTime = preferredTime;
+        booking.rescheduledAt = new Date();
+        if (reason) booking.rescheduleReason = reason;
+        booking.statusHistory = booking.statusHistory || [];
+        booking.statusHistory.push({
+            status: 'rescheduled',
+            note: `Rescheduled by Admin to ${new Date(preferredDate).toLocaleDateString('en-IN')} (${preferredTime})${reason ? ` — ${reason}` : ''}`,
+            updatedByRole: 'admin',
+            updatedAt: new Date()
+        });
         await booking.save();
 
         // Send notifications

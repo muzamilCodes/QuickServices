@@ -522,20 +522,51 @@ exports.getProviderBookings = async (req, res) => {
 
         const enrichedAssignedBookings = assignedBookings.map((doc) => {
             const plain = typeof doc.toObject === 'function' ? doc.toObject() : doc;
-            const isCancelled = plain.status === 'cancelled';
+            const isCancelled = plain.status === 'cancelled' || plain.status === 'rejected';
             const serviceAmount = Math.max(0, Number(plain.amount) || 0);
+            const hideExactAddress = plain.status === 'pending';
             return {
                 ...plain,
+                address: hideExactAddress && plain.address
+                    ? {
+                        district: plain.address.district || '',
+                        area: plain.address.area || '',
+                        city: plain.address.city || '',
+                        pincode: plain.address.pincode || '',
+                        fullAddress: 'Hidden until you accept this booking',
+                        houseNumber: '',
+                        streetAddress: '',
+                        landmark: '',
+                    }
+                    : plain.address,
+                addressLocked: hideExactAddress,
                 providerEarnings: isCancelled ? 0 : serviceAmount,
                 isRevenueExcluded: isCancelled,
                 paymentStatus: plain.paymentStatus || (revenueSummary.paymentStatus === 'paid' && !isCancelled ? 'paid' : 'pending'),
             };
         });
 
+        const maskedAvailableBookings = availableBookings.map((doc) => {
+            const plain = typeof doc.toObject === 'function' ? doc.toObject() : doc;
+            return {
+                ...plain,
+                address: plain.address
+                    ? {
+                        district: plain.address.district || '',
+                        area: plain.address.area || '',
+                        city: plain.address.city || '',
+                        pincode: plain.address.pincode || '',
+                        fullAddress: 'Hidden until you accept this booking',
+                    }
+                    : undefined,
+                addressLocked: true,
+            };
+        });
+
         return res.json({
             success: true,
             assignedBookings: enrichedAssignedBookings,
-            availableBookings,
+            availableBookings: maskedAvailableBookings,
             revenueSummary,
             provider
         });
@@ -553,16 +584,19 @@ exports.updateAvailability = async (req, res) => {
             return res.status(404).json({ success: false, message: 'Provider profile not found' });
         }
 
-        const { isAvailable, workingHours, workingDays } = req.body;
+        const { isAvailable, workingHours, workingDays, timeSlots } = req.body;
 
         if (isAvailable !== undefined) {
             provider.isAvailable = Boolean(isAvailable);
         }
 
-        if (workingHours || workingDays) {
+        if (workingHours || workingDays || Array.isArray(timeSlots)) {
             provider.availability = provider.availability || {};
             if (workingHours) provider.availability.hours = workingHours;
             if (workingDays && Array.isArray(workingDays)) provider.availability.days = workingDays;
+            if (Array.isArray(timeSlots)) {
+                provider.availability.timeSlots = timeSlots.map((s) => String(s).trim()).filter(Boolean);
+            }
         }
 
         await provider.save();
@@ -616,9 +650,37 @@ exports.handleBookingAction = async (req, res) => {
                 });
             }
 
+            if (booking.preferredDate && booking.preferredTime) {
+                const pDate = new Date(booking.preferredDate);
+                if (!Number.isNaN(pDate.getTime())) {
+                    const startOfDay = new Date(pDate); startOfDay.setHours(0, 0, 0, 0);
+                    const endOfDay = new Date(pDate); endOfDay.setHours(23, 59, 59, 999);
+                    const conflict = await Booking.findOne({
+                        _id: { $ne: booking._id },
+                        provider: provider._id,
+                        preferredDate: { $gte: startOfDay, $lte: endOfDay },
+                        preferredTime: booking.preferredTime,
+                        status: { $in: ['accepted', 'on-the-way', 'arrived', 'in-progress'] }
+                    });
+                    if (conflict) {
+                        return res.status(409).json({
+                            success: false,
+                            message: `You already have another confirmed booking on that date for ${booking.preferredTime}.`
+                        });
+                    }
+                }
+            }
+
             booking.provider = provider._id;
             booking.status = 'accepted';
             booking.assignedAt = new Date();
+            booking.statusHistory = booking.statusHistory || [];
+            booking.statusHistory.push({
+                status: 'accepted',
+                note: `Accepted by ${provider.name}`,
+                updatedByRole: 'provider',
+                updatedAt: new Date()
+            });
             await booking.save();
 
             if (req.io) {
@@ -691,6 +753,19 @@ exports.handleBookingAction = async (req, res) => {
             }
 
             const declineReason = reason || 'Provider is currently unavailable or booked.';
+            booking.rejectedBy = booking.rejectedBy || [];
+            if (!booking.rejectedBy.some((id) => String(id) === String(provider._id))) {
+                booking.rejectedBy.push(provider._id);
+            }
+            booking.rejectedAt = new Date();
+            booking.rejectReason = declineReason;
+            booking.statusHistory = booking.statusHistory || [];
+            booking.statusHistory.push({
+                status: 'rejected',
+                note: `${provider.name} declined: ${declineReason}`,
+                updatedByRole: 'provider',
+                updatedAt: new Date()
+            });
             booking.provider = null;
             booking.status = 'pending';
             await booking.save();

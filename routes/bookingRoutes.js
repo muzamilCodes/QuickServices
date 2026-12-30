@@ -8,6 +8,7 @@ const {
     verifyBookingOTP,
     getMyBookings,
     cancelBooking,
+    rescheduleBooking,
     deleteBooking,
     getServices,
     getBooking,
@@ -30,6 +31,7 @@ router.post('/verify-otp', verifyBookingOTP);
 router.get('/my-bookings', getMyBookings);
 router.get('/:bookingId', getBooking);
 router.put('/:bookingId/cancel', cancelBooking);
+router.put('/:bookingId/reschedule', rescheduleBooking);
 router.delete('/:bookingId', deleteBooking);
 
 // Live location tracking & status updates

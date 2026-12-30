@@ -16,7 +16,7 @@ const bookingSchema = new mongoose.Schema({
     },
     status: {
         type: String,
-        enum: ['pending', 'accepted', 'on-the-way', 'in-progress', 'completed', 'cancelled'],
+        enum: ['pending', 'accepted', 'on-the-way', 'arrived', 'in-progress', 'completed', 'rejected', 'cancelled', 'rescheduled'],
         default: 'pending'
     },
     customerName: {
@@ -28,10 +28,14 @@ const bookingSchema = new mongoose.Schema({
         required: true
     },
     address: {
+        district: { type: String, default: '' },
+        area: { type: String, default: '' },
+        houseNumber: { type: String, default: '' },
+        streetAddress: { type: String, default: '' },
         fullAddress: { type: String, required: true },
         city: { type: String, required: true },
         pincode: { type: String, required: true },
-        landmark: String,
+        landmark: { type: String, default: '' },
         location: {
             lat: Number,
             lng: Number
@@ -50,8 +54,36 @@ const bookingSchema = new mongoose.Schema({
         updatedAt: Date
     },
     assignedAt: Date,
+    arrivedAt: Date,
     startedAt: Date,
     completedAt: Date,
+    rescheduledAt: Date,
+    rescheduleReason: String,
+    rejectedAt: Date,
+    rejectReason: String,
+    rejectedBy: [{
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Provider'
+    }],
+    statusHistory: [{
+        status: String,
+        note: String,
+        updatedByRole: String,
+        updatedAt: { type: Date, default: Date.now }
+    }],
+    bookingTiming: {
+        type: String,
+        enum: ['immediate', 'scheduled'],
+        default: 'scheduled'
+    },
+    priceBreakdown: {
+        labour: { type: Number, default: 0 },
+        visiting: { type: Number, default: 0 },
+        material: { type: Number, default: 0 },
+        additional: { type: Number, default: 0 },
+        discount: { type: Number, default: 0 },
+        total: { type: Number, default: 0 }
+    },
     description: {
         type: String,
         required: true
@@ -123,9 +155,20 @@ const bookingSchema = new mongoose.Schema({
         amount: Number,
         image: String,
         status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+        customerNote: String,
         requestedAt: Date,
         resolvedAt: Date
     },
+    additionalChargeHistory: [{
+        reason: String,
+        material: Number,
+        labour: Number,
+        amount: Number,
+        status: { type: String, enum: ['pending', 'approved', 'rejected'] },
+        customerNote: String,
+        requestedAt: Date,
+        resolvedAt: Date
+    }],
     cancelledAt: Date,
     cancelReason: String,
     invoice: {

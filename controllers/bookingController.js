@@ -50,12 +50,28 @@ const createBooking = async (req, res) => {
       description,
       preferredDate,
       preferredTime,
+      bookingTiming = 'scheduled',
       isEmergency = false,
+      durationHours = 0,
     } = req.body;
 
     if (!serviceType || !customerName || !customerPhone || !address?.fullAddress || !description) {
       return res.status(400).json({ success: false, message: 'All fields are required' });
     }
+
+    const sanitizedAddress = {
+      district: String(address.district || '').trim(),
+      area: String(address.area || '').trim(),
+      houseNumber: String(address.houseNumber || '').trim(),
+      streetAddress: String(address.streetAddress || address.fullAddress || '').trim(),
+      fullAddress: String(address.fullAddress || '').trim(),
+      city: String(address.city || address.district || '').trim(),
+      pincode: String(address.pincode || '').trim(),
+      landmark: String(address.landmark || '').trim(),
+      location: address.location && Number.isFinite(Number(address.location.lat)) && Number.isFinite(Number(address.location.lng))
+        ? { lat: Number(address.location.lat), lng: Number(address.location.lng) }
+        : undefined
+    };
 
     const user = await User.findById(userId).select('email username');
     if (!user) {
@@ -121,9 +137,31 @@ const createBooking = async (req, res) => {
     }
 
     // Always compute pricing server-side from catalog/DB (never trust client-submitted amount)
+    const isHourlySvc = dbService && (dbService.pricingUnit === 'per_hour' || dbService.priceUnit === 'hour');
+    const visitingFee = Math.max(0, Number(dbService?.visitingCharges) || 0);
+    const materialFee = Math.max(0, Number(dbService?.materialCharges) || 0);
+    let labourFee = Math.max(0, Number(dbService?.estimatedLabourCost || dbService?.basePrice || originalAmount) || 0);
+    if (isHourlySvc) {
+      const rate = Math.max(0, Number(dbService?.hourlyRate || dbService?.basePrice) || 0);
+      const minHrs = Math.max(1, Number(dbService?.minDurationHours) || 1);
+      const reqHrs = Math.max(minHrs, Math.min(24, Number(durationHours) || minHrs));
+      if (rate > 0) labourFee = rate * reqHrs;
+    }
+    if (dbService) {
+      originalAmount = labourFee + visitingFee + materialFee;
+    }
     if (!originalAmount || originalAmount <= 0) {
       originalAmount = 499;
+      labourFee = 499;
     }
+    const priceBreakdown = {
+      labour: labourFee,
+      visiting: visitingFee,
+      material: materialFee,
+      additional: 0,
+      discount: 0,
+      total: originalAmount,
+    };
     const payableAmount = originalAmount;
 
     const targetProviderId = req.body.providerId || dbService?.providerId || null;
@@ -136,10 +174,10 @@ const createBooking = async (req, res) => {
           provider: targetProviderId,
           preferredDate: { $gte: startOfDay, $lte: endOfDay },
           preferredTime,
-          status: { $in: ['accepted', 'on-the-way', 'in-progress'] }
+          status: { $in: ['accepted', 'on-the-way', 'arrived', 'in-progress'] }
         });
         if (conflict) {
-          return res.status(400).json({
+          return res.status(409).json({
             success: false,
             message: 'Sorry, this service provider is already booked for the selected time slot. Please choose another time slot.'
           });
@@ -155,14 +193,16 @@ const createBooking = async (req, res) => {
         serviceType,
         customerName,
         customerPhone,
-        address,
+        address: sanitizedAddress,
         description,
         preferredDate,
         preferredTime,
+        bookingTiming: bookingTiming === 'immediate' ? 'immediate' : 'scheduled',
         isEmergency,
         couponCode: req.body.couponCode || null,
         originalAmount,
         amount: payableAmount,
+        priceBreakdown,
         dbServiceId: dbService ? dbService._id : null,
         providerId: targetProviderId,
       },
@@ -234,15 +274,22 @@ const createBooking = async (req, res) => {
             description: bookingData.description,
             preferredDate: bookingData.preferredDate,
             preferredTime: bookingData.preferredTime,
+            bookingTiming: bookingData.bookingTiming || 'scheduled',
             isEmergency: bookingData.isEmergency,
             bookingMode: 'system',
             otpVerified: false,
             status: 'pending',
+            statusHistory: [{ status: 'pending', note: 'Booking requested', updatedByRole: 'customer', updatedAt: new Date() }],
             appliedCoupon: coupon ? coupon.code : null,
             isLoyaltyDiscount: !!coupon,
             discountAmount: coupon ? Math.max(0, (bookingData.originalAmount || 0) - (bookingData.amount || 0)) : 0,
             originalAmount: bookingData.originalAmount || 0,
             amount: bookingData.amount || bookingData.originalAmount || 0,
+            priceBreakdown: {
+              ...(bookingData.priceBreakdown || {}),
+              discount: coupon ? Math.max(0, (bookingData.originalAmount || 0) - (bookingData.amount || 0)) : 0,
+              total: bookingData.amount || bookingData.originalAmount || 0,
+            },
           });
 
 
@@ -362,7 +409,7 @@ const verifyBookingOTP = async (req, res) => {
           provider: assignedProviderId,
           preferredDate: { $gte: startOfDay, $lte: endOfDay },
           preferredTime: bookingData.preferredTime,
-          status: { $in: ['accepted', 'on-the-way', 'in-progress'] }
+          status: { $in: ['accepted', 'on-the-way', 'arrived', 'in-progress'] }
         });
         if (conflict) {
           return res.status(409).json({
@@ -383,15 +430,22 @@ const verifyBookingOTP = async (req, res) => {
       description: bookingData.description,
       preferredDate: bookingData.preferredDate,
       preferredTime: bookingData.preferredTime,
+      bookingTiming: bookingData.bookingTiming || 'scheduled',
       isEmergency: bookingData.isEmergency,
       bookingMode,
       otpVerified: true,
       status: 'pending',
+      statusHistory: [{ status: 'pending', note: 'Booking requested & OTP verified', updatedByRole: 'customer', updatedAt: new Date() }],
       appliedCoupon: coupon ? coupon.code : null,
       isLoyaltyDiscount: !!coupon,
       discountAmount: coupon ? Math.max(0, (bookingData.originalAmount || 0) - (bookingData.amount || 0)) : 0,
       originalAmount: bookingData.originalAmount || 0,
       amount: bookingData.amount || bookingData.originalAmount || 0,
+      priceBreakdown: {
+        ...(bookingData.priceBreakdown || {}),
+        discount: coupon ? Math.max(0, (bookingData.originalAmount || 0) - (bookingData.amount || 0)) : 0,
+        total: bookingData.amount || bookingData.originalAmount || 0,
+      },
     });
 
     await newBooking.save();
@@ -528,7 +582,7 @@ const getMyBookings = async (req, res) => {
   try {
     const userId = req.userId;
     const bookings = await Booking.find({ user: userId })
-      .populate('provider', 'name phone whatsappNumber')
+      .populate('provider', 'name phone whatsappNumber profilePicture rating totalRatings experience serviceArea category')
       .sort({ createdAt: -1 });
     return res.json({ success: true, bookings });
   } catch (error) {
@@ -539,20 +593,32 @@ const getMyBookings = async (req, res) => {
 const cancelBooking = async (req, res) => {
   try {
     const { bookingId } = req.params;
+    const reason = String(req.body?.reason || '').trim().slice(0, 300);
     const booking = await Booking.findOne({ _id: bookingId, user: req.userId });
 
     if (!booking) {
       return res.status(404).json({ success: false, message: 'Booking not found' });
     }
-    if (['in-progress', 'completed', 'cancelled'].includes(booking.status)) {
-      return res.status(400).json({ success: false, message: 'Cannot cancel a booking that is already in progress, completed, or cancelled' });
+    if (['arrived', 'in-progress', 'completed', 'cancelled', 'rejected'].includes(booking.status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cancellation policy: bookings cannot be cancelled once the provider has arrived, started work, or completed the job.'
+      });
     }
 
     booking.status = 'cancelled';
+    booking.cancelledAt = new Date();
+    if (reason) booking.cancelReason = reason;
+    booking.statusHistory = booking.statusHistory || [];
+    booking.statusHistory.push({
+      status: 'cancelled',
+      note: reason ? `Cancelled by customer: ${reason}` : 'Cancelled by customer',
+      updatedByRole: 'customer',
+      updatedAt: new Date()
+    });
     await booking.save();
 
     try {
-      // In-app notifications
       await sendNotification({
         recipient: booking.user,
         recipientRole: 'customer',
@@ -563,14 +629,16 @@ const cancelBooking = async (req, res) => {
         io: req.io
       });
 
+      let provEmail = '';
       if (booking.provider) {
         const prov = await Provider.findById(booking.provider);
+        provEmail = prov?.email || '';
         if (prov && prov.userId) {
           await sendNotification({
             recipient: prov.userId,
             recipientRole: 'provider',
             title: 'Customer Cancelled Booking',
-            message: `Booking #${booking._id.toString().slice(-6)} for ${booking.serviceType} was cancelled by the customer.`,
+            message: `Booking #${booking._id.toString().slice(-6)} for ${booking.serviceType} was cancelled by the customer.${reason ? ` Reason: ${reason}` : ''}`,
             type: 'booking_cancelled',
             bookingId: booking._id,
             io: req.io
@@ -581,16 +649,145 @@ const cancelBooking = async (req, res) => {
       await sendNotification({
         recipientRole: 'admin',
         title: 'Booking Cancelled',
-        message: `Booking #${booking._id.toString().slice(-6)} was cancelled by customer ${booking.customerName}.`,
+        message: `Booking #${booking._id.toString().slice(-6)} was cancelled by customer ${booking.customerName}.${reason ? ` Reason: ${reason}` : ''}`,
         type: 'booking_cancelled',
         bookingId: booking._id,
         io: req.io
       });
+
+      const customer = await User.findById(booking.user).select('email username');
+      const shortId = booking._id.toString().slice(-6);
+      if (customer?.email) {
+        const { html, text } = generateNotificationTemplate(
+          `Booking Cancelled (#${shortId})`,
+          [`Hi ${customer.username || booking.customerName},`, `Your ${booking.serviceType} booking has been cancelled.`, reason ? `Reason: ${reason}` : ''],
+          '#e11d48'
+        );
+        await sendEmail(customer.email, `QuickServices: Booking Cancelled (#${shortId})`, html, text);
+      }
+      if (provEmail) {
+        const { html, text } = generateNotificationTemplate(
+          `Booking Cancelled by Customer (#${shortId})`,
+          [`Booking #${shortId} (${booking.serviceType}) was cancelled by ${booking.customerName}.`, reason ? `Reason: ${reason}` : ''],
+          '#e11d48'
+        );
+        await sendEmail(provEmail, `QuickServices: Booking Cancelled (#${shortId})`, html, text);
+      }
     } catch (notifErr) {
       console.warn('Cancel notification error:', notifErr.message);
     }
 
     return res.json({ success: true, message: 'Booking cancelled successfully', booking });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const rescheduleBooking = async (req, res) => {
+  try {
+    const { bookingId } = req.params;
+    const { preferredDate, preferredTime, reason } = req.body || {};
+
+    if (!preferredDate || !preferredTime) {
+      return res.status(400).json({ success: false, message: 'New date and time slot are required' });
+    }
+
+    const booking = await Booking.findOne({ _id: bookingId, user: req.userId }).populate('provider', 'name userId email');
+    if (!booking) {
+      return res.status(404).json({ success: false, message: 'Booking not found' });
+    }
+    if (['arrived', 'in-progress', 'completed', 'cancelled', 'rejected'].includes(booking.status)) {
+      return res.status(400).json({ success: false, message: 'This booking can no longer be rescheduled.' });
+    }
+
+    const pDate = new Date(preferredDate);
+    if (Number.isNaN(pDate.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid date selected' });
+    }
+
+    if (booking.provider?._id) {
+      const startOfDay = new Date(pDate); startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(pDate); endOfDay.setHours(23, 59, 59, 999);
+      const conflict = await Booking.findOne({
+        _id: { $ne: booking._id },
+        provider: booking.provider._id,
+        preferredDate: { $gte: startOfDay, $lte: endOfDay },
+        preferredTime,
+        status: { $in: ['accepted', 'on-the-way', 'arrived', 'in-progress'] }
+      });
+      if (conflict) {
+        return res.status(409).json({ success: false, message: `Provider is already booked on that date for ${preferredTime}. Please pick another slot.` });
+      }
+    }
+
+    booking.preferredDate = pDate;
+    booking.preferredTime = String(preferredTime).trim();
+    booking.rescheduledAt = new Date();
+    booking.rescheduleReason = String(reason || '').trim().slice(0, 300);
+    booking.status = 'rescheduled';
+    booking.statusHistory = booking.statusHistory || [];
+    booking.statusHistory.push({
+      status: 'rescheduled',
+      note: `Rescheduled to ${pDate.toLocaleDateString('en-IN')} (${booking.preferredTime})${booking.rescheduleReason ? ` — ${booking.rescheduleReason}` : ''}`,
+      updatedByRole: 'customer',
+      updatedAt: new Date()
+    });
+    await booking.save();
+
+    const shortId = booking._id.toString().slice(-6);
+    const dateText = `${pDate.toLocaleDateString('en-IN')} at ${booking.preferredTime}`;
+    try {
+      await sendNotification({
+        recipient: booking.user,
+        recipientRole: 'customer',
+        title: 'Booking Rescheduled',
+        message: `Booking #${shortId} rescheduled to ${dateText}.`,
+        type: 'booking_rescheduled',
+        bookingId: booking._id,
+        io: req.io
+      });
+      if (booking.provider?.userId) {
+        await sendNotification({
+          recipient: booking.provider.userId,
+          recipientRole: 'provider',
+          title: 'Customer Rescheduled Booking',
+          message: `Booking #${shortId} (${booking.serviceType}) was rescheduled to ${dateText}.`,
+          type: 'booking_rescheduled',
+          bookingId: booking._id,
+          io: req.io
+        });
+      }
+      await sendNotification({
+        recipientRole: 'admin',
+        title: 'Booking Rescheduled',
+        message: `Booking #${shortId} was rescheduled by ${booking.customerName} to ${dateText}.`,
+        type: 'booking_rescheduled',
+        bookingId: booking._id,
+        io: req.io
+      });
+
+      const customer = await User.findById(booking.user).select('email username');
+      if (customer?.email) {
+        const { html, text } = generateNotificationTemplate(
+          `Booking Rescheduled (#${shortId})`,
+          [`Hi ${customer.username || booking.customerName},`, `Your ${booking.serviceType} booking is rescheduled to ${dateText}.`, booking.rescheduleReason ? `Note: ${booking.rescheduleReason}` : ''],
+          '#0f62c9'
+        );
+        await sendEmail(customer.email, `QuickServices: Booking Rescheduled (#${shortId})`, html, text);
+      }
+      if (booking.provider?.email) {
+        const { html, text } = generateNotificationTemplate(
+          `Booking Rescheduled (#${shortId})`,
+          [`Booking #${shortId} (${booking.serviceType}) was moved to ${dateText} by ${booking.customerName}.`],
+          '#0f62c9'
+        );
+        await sendEmail(booking.provider.email, `QuickServices: Booking Rescheduled (#${shortId})`, html, text);
+      }
+    } catch (notifErr) {
+      console.warn('Reschedule notification error:', notifErr.message);
+    }
+
+    return res.json({ success: true, message: 'Booking rescheduled successfully', booking });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
   }
@@ -630,7 +827,7 @@ const getBooking = async (req, res) => {
       // Admin can see any booking
       booking = await Booking.findById(bookingId)
         .populate('user', 'username email mobile')
-        .populate('provider', 'name phone whatsappNumber');
+        .populate('provider', 'name phone whatsappNumber profilePicture rating totalRatings experience serviceArea category');
     } else if (reqUser && reqUser.role === 'provider') {
       // Provider can see bookings assigned to them
       const Provider = require('../models/Provider');
@@ -638,19 +835,19 @@ const getBooking = async (req, res) => {
       if (providerDoc) {
         booking = await Booking.findOne({ _id: bookingId, provider: providerDoc._id })
           .populate('user', 'username email mobile')
-          .populate('provider', 'name phone whatsappNumber');
+          .populate('provider', 'name phone whatsappNumber profilePicture rating totalRatings experience serviceArea category');
       }
       // Fallback: also check if booking's user matches (provider registered as customer first)
       if (!booking) {
         booking = await Booking.findOne({ _id: bookingId, user: req.userId })
           .populate('user', 'username email mobile')
-          .populate('provider', 'name phone whatsappNumber');
+          .populate('provider', 'name phone whatsappNumber profilePicture rating totalRatings experience serviceArea category');
       }
     } else {
       // Customer: can only see their own bookings
       booking = await Booking.findOne({ _id: bookingId, user: req.userId })
         .populate('user', 'username email mobile')
-        .populate('provider', 'name phone whatsappNumber');
+        .populate('provider', 'name phone whatsappNumber profilePicture rating totalRatings experience serviceArea category');
     }
 
     if (!booking) {
@@ -667,55 +864,11 @@ const getServices = async (req, res) => {
   try {
     const Service = require('../models/Service');
     const dbServices = await Service.find({}).sort({ createdAt: -1 });
-    if (dbServices && dbServices.length > 0) {
-      return res.json({ success: true, services: dbServices });
-    }
+    return res.json({ success: true, services: dbServices || [] });
   } catch (err) {
     console.error('getServices db fetch error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to load services', services: [] });
   }
-
-  const services = [
-    { id: 'plumber', name: 'Plumber', icon: '🔧', description: 'Leak repair, tap fitting, blocked drains and bathroom plumbing', details: ['Leak repair', 'Tap fitting', 'Drain cleaning'], basePrice: 499, priceUnit: 'visit', rating: 4.8 },
-    { id: 'electrician', name: 'Electrician', icon: '⚡', description: 'Switchboards, fans, lights, wiring faults and new installations', details: ['Fan fitting', 'Wiring faults', 'Switchboard repair'], basePrice: 499, priceUnit: 'visit', rating: 4.9 },
-    { id: 'driver', name: 'Driver', icon: '🚗', description: 'Local trips, pickups, drops, hourly driving and event transport', details: ['Hourly driver', 'Pickup/drop', 'Outstation support'], basePrice: 399, priceUnit: 'hr', rating: 4.7 },
-    { id: 'cleaner', name: 'Cleaner', icon: '🧹', description: 'Home, rental, office and deep cleaning visits', details: ['Home cleaning', 'Office cleaning', 'Deep cleaning'], basePrice: 399, priceUnit: 'visit', rating: 4.8 },
-    { id: 'carpenter', name: 'Carpenter', icon: '🔨', description: 'Furniture fixes, wall mounts, shelves and fittings', details: ['Furniture repair', 'Wall mounts', 'Shelf fitting'], basePrice: 599, priceUnit: 'visit', rating: 4.7 },
-    { id: 'painter', name: 'Painter', icon: '🎨', description: 'Touch-ups, feature walls and complete room refresh', details: ['Wall touch-up', 'Room painting', 'Patch repair'], basePrice: 699, priceUnit: 'visit', rating: 4.6 },
-    { id: 'mechanic', name: 'Mechanic', icon: '🛠️', description: 'Basic car and bike diagnosis with doorstep support', details: ['Bike checkup', 'Car diagnosis', 'Minor fixes'], basePrice: 499, priceUnit: 'visit', rating: 4.6 },
-    { id: 'gardener', name: 'Gardener', icon: '🌿', description: 'Pruning, watering, garden cleaning and seasonal upkeep', details: ['Pruning', 'Garden cleanup', 'Plant care'], basePrice: 399, priceUnit: 'visit', rating: 4.7 },
-    { id: 'ac', name: 'AC Technician', icon: '❄️', description: 'AC repair, gas refill, installation and servicing', details: ['Gas refill', 'Wet service', 'Installation'], basePrice: 599, priceUnit: 'visit', rating: 4.9 },
-    { id: 'tv', name: 'TV Repair', icon: '📺', description: 'LED, LCD, Smart TV fixing and installation', details: ['Panel diagnosis', 'Wall mount', 'Smart TV setup'], basePrice: 499, priceUnit: 'visit', rating: 4.6 },
-    { id: 'laundry', name: 'Laundry', icon: '🧺', description: 'Clothes washing, ironing and dry cleaning service', details: ['Wash and fold', 'Ironing', 'Dry cleaning'], basePrice: 299, priceUnit: 'order', rating: 4.7 },
-    { id: 'cook', name: 'Cook', icon: '🍳', description: 'Home cooking, event cooking and daily meal prep', details: ['Daily meals', 'Event cooking', 'Meal prep'], basePrice: 499, priceUnit: 'day', rating: 4.8 },
-    { id: 'pet', name: 'Pet Care', icon: '🐶', description: 'Pet grooming, walking and basic care', details: ['Pet walk', 'Grooming', 'Feeding visit'], basePrice: 399, priceUnit: 'visit', rating: 4.7 },
-    { id: 'locksmith', name: 'Locksmith', icon: '🔐', description: 'Door unlock, key duplication and lock repair', details: ['Door unlock', 'Duplicate key', 'Lock repair'], basePrice: 349, priceUnit: 'visit', rating: 4.6 },
-    { id: 'computer', name: 'Computer Repair', icon: '💻', description: 'Laptop, PC repair and software issues', details: ['Laptop repair', 'Software issue', 'PC tune-up'], basePrice: 499, priceUnit: 'visit', rating: 4.7 },
-    { id: 'wifi', name: 'WiFi Setup', icon: '📡', description: 'Router setup and internet troubleshooting', details: ['Router setup', 'Speed issue', 'Coverage check'], basePrice: 299, priceUnit: 'visit', rating: 4.6 },
-    { id: 'delivery', name: 'Delivery Helper', icon: '📦', description: 'Local parcel pickup and delivery support', details: ['Parcel pickup', 'Document drop', 'Local delivery'], basePrice: 199, priceUnit: 'order', rating: 4.5 },
-    { id: 'glass', name: 'Glass Repair', icon: '🪟', description: 'Window glass repair and replacement', details: ['Window repair', 'Glass replacement', 'Sealing'], basePrice: 449, priceUnit: 'visit', rating: 4.5 },
-    { id: 'bathroom', name: 'Bathroom Cleaning', icon: '🚿', description: 'Deep bathroom cleaning and sanitization', details: ['Deep cleaning', 'Scale removal', 'Sanitization'], basePrice: 399, priceUnit: 'bathroom', rating: 4.8 },
-    { id: 'sofa', name: 'Sofa Cleaning', icon: '🛋️', description: 'Sofa shampooing and stain removal', details: ['Shampooing', 'Vacuuming', 'Stain removal'], basePrice: 499, priceUnit: 'seat', rating: 4.7 },
-    { id: 'kitchen', name: 'Kitchen Cleaning', icon: '🧼', description: 'Deep kitchen cleaning and oil removal', details: ['Oil removal', 'Tile cleaning', 'Sink cleanup'], basePrice: 599, priceUnit: 'kitchen', rating: 4.8 },
-    { id: 'inspection', name: 'Home Inspection', icon: '🏠', description: 'Basic home maintenance inspection', details: ['Plumbing check', 'Electrical check', 'Safety report'], basePrice: 399, priceUnit: 'visit', rating: 4.6 },
-    { id: 'inverter', name: 'Inverter Repair', icon: '🔋', description: 'Battery and inverter repair service', details: ['Battery check', 'Backup issue', 'Wiring check'], basePrice: 499, priceUnit: 'visit', rating: 4.6 },
-    { id: 'tank', name: 'Water Tank Cleaning', icon: '🚰', description: 'Overhead tank cleaning and hygiene', details: ['Tank wash', 'Sludge removal', 'Disinfection'], basePrice: 599, priceUnit: 'tank', rating: 4.7 },
-    { id: 'polish', name: 'Wood Polish', icon: '🪵', description: 'Furniture polishing and restoration', details: ['Furniture polish', 'Scratch touch-up', 'Restoration'], basePrice: 499, priceUnit: 'visit', rating: 4.6 },
-    { id: 'appliance', name: 'Appliance Repair', icon: '🔧', description: 'Fridge, washing machine and mixer repair', details: ['Fridge repair', 'Washer repair', 'Mixer repair'], basePrice: 499, priceUnit: 'visit', rating: 4.7 },
-    { id: 'door', name: 'Door Repair', icon: '🚪', description: 'Door hinges, locks and sliding repair', details: ['Hinge repair', 'Handle repair', 'Sliding fix'], basePrice: 399, priceUnit: 'visit', rating: 4.6 },
-    { id: 'moving', name: 'Mover', icon: '🚚', description: 'House shifting and packing service', details: ['Packing', 'Loading', 'House shifting'], basePrice: 999, priceUnit: 'job', rating: 4.8 },
-    { id: 'pest', name: 'Pest Control', icon: '🛡️', description: 'Cockroach, ant, mosquito, termite and general pest treatment', details: ['Cockroach control', 'Termite check', 'General spray'], basePrice: 799, priceUnit: 'visit', rating: 4.7 },
-    { id: 'cctv', name: 'CCTV Setup', icon: '📹', description: 'Camera installation, DVR setup and mobile viewing', details: ['Camera install', 'DVR setup', 'Mobile view'], basePrice: 699, priceUnit: 'camera', rating: 4.6 },
-    { id: 'salon', name: 'Salon at Home', icon: '💇', description: 'Haircut, grooming, facial, waxing and home salon appointments', details: ['Haircut', 'Facial', 'Grooming'], basePrice: 399, priceUnit: 'session', rating: 4.8 },
-    { id: 'babysitter', name: 'Babysitter', icon: '🍼', description: 'Short-duration child care support for home, events and errands', details: ['Child care', 'Event support', 'Hourly help'], basePrice: 249, priceUnit: 'hr', rating: 4.6 },
-    { id: 'eldercare', name: 'Elder Care', icon: '🩺', description: 'Companion visits, medicine reminders and basic non-medical support', details: ['Companion visit', 'Medicine reminder', 'Basic support'], basePrice: 299, priceUnit: 'hr', rating: 4.7 },
-    { id: 'nurse', name: 'Nurse Visit', icon: '💉', description: 'Injection support, vitals check and basic home nursing visit', details: ['Vitals check', 'Injection support', 'Dressing help'], basePrice: 599, priceUnit: 'visit', rating: 4.8 },
-    { id: 'tutor', name: 'Tutor', icon: '📚', description: 'Home tutoring for school subjects, homework and exam practice', details: ['Homework help', 'Exam practice', 'Subject tuition'], basePrice: 299, priceUnit: 'hr', rating: 4.7 },
-    { id: 'carwash', name: 'Car Wash', icon: '🚘', description: 'Exterior wash, interior vacuum, polish and doorstep car cleaning', details: ['Exterior wash', 'Interior vacuum', 'Polish'], basePrice: 349, priceUnit: 'car', rating: 4.6 },
-    { id: 'chimney', name: 'Chimney Cleaning', icon: '🔥', description: 'Kitchen chimney filter cleaning, oil removal and suction check', details: ['Filter cleaning', 'Oil removal', 'Suction check'], basePrice: 499, priceUnit: 'chimney', rating: 4.6 },
-    { id: 'waterpurifier', name: 'Water Purifier', icon: '💧', description: 'RO service, filter change, leakage repair and water taste checks', details: ['RO service', 'Filter change', 'Leak repair'], basePrice: 449, priceUnit: 'visit', rating: 4.7 },
-  ];
-
-  return res.json({ success: true, services });
 };
 
 // ===================== LIVE LOCATION TRACKING =====================
@@ -743,7 +896,7 @@ const updateLiveLocation = async (req, res) => {
       ? 'provider'
       : 'customer';
 
-    const activeStatuses = ['accepted', 'on-the-way', 'in-progress'];
+    const activeStatuses = ['accepted', 'on-the-way', 'arrived', 'in-progress'];
     if (!activeStatuses.includes(booking.status)) {
       return res.status(400).json({
         success: false,
@@ -813,7 +966,7 @@ const getLiveLocation = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Not allowed to view this booking tracking feed' });
     }
 
-    const activeStatuses = ['accepted', 'on-the-way', 'in-progress'];
+    const activeStatuses = ['accepted', 'on-the-way', 'arrived', 'in-progress'];
     const isTrackingActive = activeStatuses.includes(booking.status);
 
     // Coordinates resolution
@@ -871,14 +1024,14 @@ const getLiveLocation = async (req, res) => {
 const updateBookingStatus = async (req, res) => {
   try {
     const { bookingId } = req.params;
-    const { status } = req.body;
+    const { status, note } = req.body;
 
-    const validStatuses = ['pending', 'accepted', 'on-the-way', 'in-progress', 'completed', 'cancelled'];
+    const validStatuses = ['pending', 'accepted', 'on-the-way', 'arrived', 'in-progress', 'completed', 'rejected', 'cancelled', 'rescheduled'];
     if (!validStatuses.includes(status)) {
       return res.status(400).json({ success: false, message: 'Invalid status' });
     }
 
-    const booking = await Booking.findById(bookingId).populate('provider', 'name phone');
+    const booking = await Booking.findById(bookingId).populate('provider', 'name phone userId');
     if (!booking) {
       return res.status(404).json({ success: false, message: 'Booking not found' });
     }
@@ -887,18 +1040,34 @@ const updateBookingStatus = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Not allowed to change this booking status' });
     }
 
-    if (['completed', 'cancelled'].includes(booking.status)) {
+    if (['completed', 'cancelled', 'rejected'].includes(booking.status)) {
       return res.status(400).json({
         success: false,
         message: `This booking is already marked as ${booking.status}. Its status is locked and cannot be modified further.`
       });
     }
 
+    const updatedByRole = booking.provider?.userId && String(booking.provider.userId) === String(req.userId)
+      ? 'provider'
+      : 'customer';
+
     booking.status = status;
     const now = new Date();
-    if (status === 'accepted') booking.assignedAt = now;
+    if (status === 'accepted') booking.assignedAt = booking.assignedAt || now;
+    if (status === 'arrived') booking.arrivedAt = booking.arrivedAt || now;
     if (status === 'on-the-way' || status === 'in-progress') booking.startedAt = booking.startedAt || now;
     if (status === 'completed') booking.completedAt = now;
+    if (status === 'cancelled') booking.cancelledAt = now;
+    if (status === 'rejected') booking.rejectedAt = now;
+    if (status === 'rescheduled') booking.rescheduledAt = now;
+
+    booking.statusHistory = booking.statusHistory || [];
+    booking.statusHistory.push({
+      status,
+      note: String(note || `Status updated to ${status}`).trim().slice(0, 200),
+      updatedByRole,
+      updatedAt: now
+    });
 
     await booking.save();
 
@@ -920,21 +1089,30 @@ const updateBookingStatus = async (req, res) => {
       const statusTitles = {
         'accepted': 'Booking Accepted',
         'on-the-way': 'Provider is On The Way',
+        'arrived': 'Provider Has Arrived',
         'in-progress': 'Service Started',
         'completed': 'Service Completed',
+        'rejected': 'Booking Rejected',
+        'rescheduled': 'Booking Rescheduled',
         'cancelled': 'Booking Cancelled'
       };
       const statusMessages = {
         'accepted': `Your booking for ${booking.serviceType} has been accepted!`,
         'on-the-way': `Your specialist is now traveling to your service address.`,
+        'arrived': `Your specialist has arrived at your doorstep.`,
         'in-progress': `Service work for ${booking.serviceType} has started.`,
         'completed': `Your service has been completed! Please rate your experience.`,
+        'rejected': `Your booking #${booking._id.toString().slice(-6)} could not be fulfilled.`,
+        'rescheduled': `Your booking #${booking._id.toString().slice(-6)} has been rescheduled.`,
         'cancelled': `Your booking #${booking._id.toString().slice(-6)} has been cancelled.`
       };
       const notifType = status === 'on-the-way' ? 'provider_on_the_way'
+        : (status === 'arrived' ? 'provider_arrived'
         : (status === 'in-progress' ? 'service_started'
         : (status === 'completed' ? 'service_completed'
-        : (status === 'cancelled' ? 'booking_cancelled' : 'booking_accepted')));
+        : (status === 'cancelled' ? 'booking_cancelled'
+        : (status === 'rejected' ? 'booking_rejected'
+        : (status === 'rescheduled' ? 'booking_rescheduled' : 'booking_accepted'))))));
 
       if (statusTitles[status]) {
         await sendNotification({
@@ -947,12 +1125,22 @@ const updateBookingStatus = async (req, res) => {
           io: req.io
         });
 
-        // Also send email notification to the customer for key status changes
-        if (['on-the-way', 'in-progress', 'completed', 'cancelled'].includes(status)) {
+        if (['completed', 'cancelled', 'rejected'].includes(status)) {
+          await sendNotification({
+            recipientRole: 'admin',
+            title: statusTitles[status],
+            message: `Booking #${booking._id.toString().slice(-6)} (${booking.serviceType}) marked ${status}.`,
+            type: notifType,
+            bookingId: booking._id,
+            io: req.io
+          });
+        }
+
+        if (['on-the-way', 'arrived', 'in-progress', 'completed', 'cancelled', 'rejected'].includes(status)) {
           try {
             const customer = await User.findById(booking.user).select('email username');
             if (customer?.email) {
-              const accent = status === 'completed' ? '#10b981' : (status === 'cancelled' ? '#e11d48' : '#0f62c9');
+              const accent = status === 'completed' ? '#10b981' : (['cancelled', 'rejected'].includes(status) ? '#e11d48' : '#0f62c9');
               const { html, text } = generateNotificationTemplate(
                 `${statusTitles[status]} (#${booking._id.toString().slice(-6)})`,
                 [
@@ -1054,7 +1242,22 @@ const requestAdditionalCharge = async (req, res) => {
     booking.additionalCharge = { reason: String(reason).trim(), material: numMaterial, labour: numLabour, amount: numAmount, image: image || '', status: 'pending', requestedAt: new Date() };
     await booking.save();
     try {
-      await sendNotification({ recipient: booking.user, recipientRole: 'customer', title: 'Additional Charge Requested', message: `Your provider has requested an additional charge of ₹${amount} for: ${reason}. Please approve or reject.`, type: 'additional_charge', bookingId: booking._id, io: req.io });
+      await sendNotification({ recipient: booking.user, recipientRole: 'customer', title: 'Revised Estimate Requested', message: `Your provider has requested an additional charge of ₹${numAmount} for: ${reason}. Please approve or reject before work continues.`, type: 'additional_charge', bookingId: booking._id, io: req.io });
+      const customer = await User.findById(booking.user).select('email username');
+      if (customer?.email) {
+        const shortId = booking._id.toString().slice(-6);
+        const { html, text } = generateNotificationTemplate(
+          `Approval Required: Revised Estimate (#${shortId})`,
+          [
+            `Hi ${customer.username || booking.customerName},`,
+            `${prov.name} requested a revised estimate of ₹${numAmount} (Material: ₹${numMaterial}, Labour: ₹${numLabour}).`,
+            `Reason: ${reason}`,
+            `No extra amount is added unless you approve it in your QuickServices dashboard.`
+          ],
+          '#f59e0b'
+        );
+        await sendEmail(customer.email, `QuickServices: Approve Revised Estimate (#${shortId})`, html, text);
+      }
     } catch {}
     return res.json({ success: true, message: 'Additional charge request sent to customer', booking });
   } catch (error) {
@@ -1066,17 +1269,73 @@ const requestAdditionalCharge = async (req, res) => {
 const resolveAdditionalCharge = async (req, res) => {
   try {
     const { bookingId } = req.params;
-    const { action } = req.body; // 'approve' or 'reject'
+    const { action, customerNote } = req.body; // 'approve' or 'reject'
     if (!['approve', 'reject'].includes(action)) return res.status(400).json({ success: false, message: 'Action must be approve or reject' });
-    const booking = await Booking.findOne({ _id: bookingId, user: req.userId });
+    const booking = await Booking.findOne({ _id: bookingId, user: req.userId }).populate('provider', 'name userId email');
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
     if (!booking.additionalCharge || booking.additionalCharge.status !== 'pending') return res.status(400).json({ success: false, message: 'No pending additional charge request found' });
     booking.additionalCharge.status = action === 'approve' ? 'approved' : 'rejected';
     booking.additionalCharge.resolvedAt = new Date();
+    if (customerNote) booking.additionalCharge.customerNote = String(customerNote).trim().slice(0, 200);
+
+    booking.additionalChargeHistory = booking.additionalChargeHistory || [];
+    booking.additionalChargeHistory.push({
+      reason: booking.additionalCharge.reason,
+      material: booking.additionalCharge.material,
+      labour: booking.additionalCharge.labour,
+      amount: booking.additionalCharge.amount,
+      status: booking.additionalCharge.status,
+      customerNote: booking.additionalCharge.customerNote || '',
+      requestedAt: booking.additionalCharge.requestedAt,
+      resolvedAt: booking.additionalCharge.resolvedAt,
+    });
+
     if (action === 'approve') {
-      booking.amount = (booking.amount || 0) + (booking.additionalCharge.amount || 0);
+      const added = Number(booking.additionalCharge.amount) || 0;
+      booking.amount = (booking.amount || 0) + added;
+      booking.priceBreakdown = booking.priceBreakdown || {};
+      booking.priceBreakdown.additional = (Number(booking.priceBreakdown.additional) || 0) + added;
+      booking.priceBreakdown.total = booking.amount;
     }
     await booking.save();
+
+    const shortId = booking._id.toString().slice(-6);
+    try {
+      if (booking.provider?.userId) {
+        await sendNotification({
+          recipient: booking.provider.userId,
+          recipientRole: 'provider',
+          title: `Estimate ${action === 'approve' ? 'Approved' : 'Rejected'}`,
+          message: `Customer ${action}d your additional estimate of ₹${booking.additionalCharge.amount} for booking #${shortId}.`,
+          type: 'additional_charge_resolved',
+          bookingId: booking._id,
+          io: req.io
+        });
+      }
+      await sendNotification({
+        recipientRole: 'admin',
+        title: `Revised Estimate ${action === 'approve' ? 'Approved' : 'Rejected'}`,
+        message: `Booking #${shortId}: customer ${action}d ₹${booking.additionalCharge.amount} (${booking.additionalCharge.reason}).`,
+        type: 'additional_charge_resolved',
+        bookingId: booking._id,
+        io: req.io
+      });
+      if (booking.provider?.email) {
+        const { html, text } = generateNotificationTemplate(
+          `Revised Estimate ${action === 'approve' ? 'Approved' : 'Rejected'} (#${shortId})`,
+          [
+            `Customer ${booking.customerName} ${action}d your additional estimate of ₹${booking.additionalCharge.amount}.`,
+            `Reason: ${booking.additionalCharge.reason}`,
+            action === 'approve' ? `Updated booking total: ₹${booking.amount}` : 'Original agreed price remains unchanged.'
+          ],
+          action === 'approve' ? '#10b981' : '#e11d48'
+        );
+        await sendEmail(booking.provider.email, `QuickServices: Estimate ${action === 'approve' ? 'Approved' : 'Rejected'} (#${shortId})`, html, text);
+      }
+    } catch (notifErr) {
+      console.warn('Estimate resolution notification error:', notifErr.message);
+    }
+
     return res.json({ success: true, message: `Additional charge ${action}d`, booking });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -1088,6 +1347,7 @@ module.exports = {
   verifyBookingOTP,
   getMyBookings,
   cancelBooking,
+  rescheduleBooking,
   deleteBooking,
   getServices,
   getBooking,

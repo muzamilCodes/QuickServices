@@ -50,19 +50,33 @@ const computeProviderRevenue = (provider = {}, bookings = []) => {
     let cancelledBookings = 0;
     let totalEarnings = 0;
     let completedEarnings = 0;
+    let dailyEarnings = 0;
+    let weeklyEarnings = 0;
+    let monthlyEarnings = 0;
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfWeek = startOfToday - 6 * 24 * 60 * 60 * 1000;
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
 
     for (const b of list) {
         const status = String(b?.status || '').toLowerCase();
         const amount = roundCurrency(b?.amount);
 
-        if (status === 'cancelled') {
-            cancelledBookings += 1;
-            continue; // Cancelled bookings never count as revenue
+        if (status === 'cancelled' || status === 'rejected') {
+            if (status === 'cancelled') cancelledBookings += 1;
+            continue; // Cancelled / rejected bookings never count as revenue
         }
+
+        const refDateRaw = b?.completedAt || b?.preferredDate || b?.createdAt;
+        const refTs = refDateRaw ? new Date(refDateRaw).getTime() : 0;
 
         if (status === 'completed') {
             completedBookings += 1;
             completedEarnings += amount;
+            if (refTs >= startOfToday) dailyEarnings += amount;
+            if (refTs >= startOfWeek) weeklyEarnings += amount;
+            if (refTs >= startOfMonth) monthlyEarnings += amount;
         } else {
             activeBookings += 1;
         }
@@ -72,6 +86,9 @@ const computeProviderRevenue = (provider = {}, bookings = []) => {
 
     totalEarnings = roundCurrency(totalEarnings);
     completedEarnings = roundCurrency(completedEarnings);
+    dailyEarnings = roundCurrency(dailyEarnings);
+    weeklyEarnings = roundCurrency(weeklyEarnings);
+    monthlyEarnings = roundCurrency(monthlyEarnings);
 
     const rawPayouts = Array.isArray(provider?.payouts) ? provider.payouts : [];
     const normalizedPayouts = rawPayouts
@@ -133,6 +150,9 @@ const computeProviderRevenue = (provider = {}, bookings = []) => {
         cancelledBookings,
         totalEarnings,
         completedEarnings,
+        dailyEarnings,
+        weeklyEarnings,
+        monthlyEarnings,
         paidAmount,
         pendingAmount,
         paymentStatus,
