@@ -40,6 +40,20 @@ interface Provider {
   profilePicture?: string;
   portfolio?: string[];
   documents?: { name?: string; url?: string }[];
+  languages?: string[];
+  emergencyAvailable?: boolean;
+  registrationPayment?: {
+    amount?: number;
+    currency?: string;
+    method?: string;
+    utr?: string;
+    payerName?: string;
+    screenshot?: string;
+    status?: 'pending_verification' | 'paid_verified' | 'pay_later' | 'rejected';
+    submittedAt?: string;
+    verifiedAt?: string;
+    notes?: string;
+  };
   isApproved: boolean;
   isAvailable: boolean;
   rating?: number;
@@ -98,6 +112,32 @@ export default function AdminProvidersPage() {
       }
     } catch (error) {
       setMessage("Update failed");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const verifyPayment = async (id: string, status: 'paid_verified' | 'rejected') => {
+    setActionLoading(id);
+    try {
+      const res = await fetch(`${API_URL}/admin/providers/${id}/verify-payment`, {
+        method: "PUT",
+        headers: getHeaders(),
+        body: JSON.stringify({ status }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setMessage(
+          status === 'paid_verified'
+            ? "✅ ₹100 registration payment verified!"
+            : "Registration payment marked as rejected."
+        );
+        await fetchProviders();
+      } else {
+        setMessage(data.message || "Payment update failed");
+      }
+    } catch {
+      setMessage("Payment update failed");
     } finally {
       setActionLoading(null);
     }
@@ -322,6 +362,110 @@ export default function AdminProvidersPage() {
                   </div>
                 </div>
               )}
+
+              {/* Registration Fee (₹100) Payment & Verification Box */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-extrabold text-slate-900 flex items-center gap-1.5">
+                    <IndianRupee className="h-3.5 w-3.5 text-emerald-600" />
+                    Registration Fee: ₹{provider.registrationPayment?.amount ?? 100}
+                  </span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase ${
+                      provider.registrationPayment?.status === 'paid_verified'
+                        ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                        : provider.registrationPayment?.status === 'pending_verification'
+                          ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                          : provider.registrationPayment?.status === 'rejected'
+                            ? 'bg-rose-100 text-rose-800 border border-rose-200'
+                            : 'bg-amber-100 text-amber-800 border border-amber-200'
+                    }`}
+                  >
+                    {provider.registrationPayment?.status === 'paid_verified'
+                      ? 'Fee Verified'
+                      : provider.registrationPayment?.status === 'pending_verification'
+                        ? 'Needs Fee Check'
+                        : provider.registrationPayment?.status === 'rejected'
+                          ? 'Fee Rejected'
+                          : 'Pay at Verification'}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
+                  <span>
+                    Method:{' '}
+                    <strong className="text-slate-900 uppercase">
+                      {provider.registrationPayment?.method?.replaceAll('_', ' ') || 'pay later'}
+                    </strong>
+                  </span>
+                  {provider.registrationPayment?.utr && (
+                    <span>
+                      UTR: <strong className="font-mono text-slate-900 break-all">{provider.registrationPayment.utr}</strong>
+                    </span>
+                  )}
+                  {provider.registrationPayment?.payerName && (
+                    <span>
+                      Payer: <strong className="text-slate-900">{provider.registrationPayment.payerName}</strong>
+                    </span>
+                  )}
+                </div>
+
+                {provider.registrationPayment?.screenshot && (
+                  <a
+                    href={provider.registrationPayment.screenshot}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-50"
+                  >
+                    <FileText className="h-3.5 w-3.5" /> View Payment Screenshot
+                  </a>
+                )}
+
+                {provider.documents && provider.documents.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {provider.documents.map((doc, idx) =>
+                      doc.url?.startsWith('data:') || doc.url?.startsWith('http') ? (
+                        <a
+                          key={idx}
+                          href={doc.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-blue-400"
+                        >
+                          <FileText className="h-3 w-3" /> {doc.name || `Document ${idx + 1}`}
+                        </a>
+                      ) : (
+                        <span key={idx} className="inline-flex items-center gap-1 rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-[11px] text-slate-600">
+                          <FileText className="h-3 w-3" /> {doc.name}: {doc.url}
+                        </span>
+                      )
+                    )}
+                  </div>
+                )}
+
+                {provider.registrationPayment?.status !== 'paid_verified' && (
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={actionLoading === provider._id}
+                      onClick={() => void verifyPayment(provider._id, 'paid_verified')}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      <CheckCircle className="h-3 w-3" /> Verify ₹100 Fee
+                    </button>
+                    {provider.registrationPayment?.status !== 'rejected' && (
+                      <button
+                        type="button"
+                        disabled={actionLoading === provider._id}
+                        onClick={() => void verifyPayment(provider._id, 'rejected')}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                      >
+                        Reject Fee
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* Action Buttons: Approve / Reject / Delete */}
               <div className="flex items-center justify-between pt-3 border-t border-slate-100">
