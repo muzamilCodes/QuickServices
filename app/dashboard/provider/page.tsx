@@ -967,29 +967,29 @@ export default function ProviderDashboardPage() {
       {/* Top Banner / Pro Profile Summary */}
       <section className="bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 text-white pt-10 pb-6 px-4 sm:px-6 lg:px-8 border-b border-slate-800">
         <div className="mx-auto max-w-7xl">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
+          <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5">
             
             {/* Identity Info */}
-            <div className="flex items-center gap-4">
-              <div className="relative h-20 w-20 shrink-0">
+            <div className="flex items-center gap-4 min-w-0">
+              <div className="relative h-16 w-16 sm:h-20 sm:w-20 shrink-0">
                 <UserAvatar
                   src={provider?.profilePicture}
                   name={provider?.name || user?.username}
-                  className="h-20 w-20 rounded-3xl border-2 border-white/20 shadow-xl"
+                  className="h-16 w-16 sm:h-20 sm:w-20 rounded-3xl border-2 border-white/20 shadow-xl"
                   rounded="rounded-3xl"
                 />
               </div>
-              <div>
-                <div className="flex items-center gap-2.5">
-                  <h1 className="text-2xl font-extrabold tracking-tight">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight leading-tight">
                     {provider?.name || user?.username}
                   </h1>
                   {provider?.isApproved ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-bold text-emerald-300 border border-emerald-500/30">
-                      <ShieldCheck className="h-3.5 w-3.5" /> Verified Pro
+                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-bold text-emerald-300 border border-emerald-500/30">
+                      <ShieldCheck className="h-3.5 w-3.5 shrink-0" /> Verified Pro
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs font-bold text-amber-300 border border-amber-500/30">
+                    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs font-bold text-amber-300 border border-amber-500/30">
                       Pending Approval
                     </span>
                   )}
@@ -1590,13 +1590,13 @@ export default function ProviderDashboardPage() {
             
             {/* Add Service Card */}
             <div className="rounded-3xl border border-orange-200 bg-white p-6 sm:p-8 shadow-lg">
-              <div className="flex items-center gap-2 mb-6 border-b border-slate-100 pb-4">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-md">
+              <div className="flex items-center gap-3 mb-6 border-b border-slate-100 dark:border-white/10 pb-4">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-md">
                   <Plus className="h-5 w-5" />
                 </div>
-                <div>
-                  <h2 className="text-lg font-extrabold text-slate-950">Add a New Service Offering</h2>
-                  <p className="text-xs text-slate-500">Apni nayi service add karein with image, description, and upfront pricing.</p>
+                <div className="min-w-0">
+                  <h2 className="text-lg font-extrabold text-slate-950 dark:text-white leading-tight">Add a New Service Offering</h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Apni nayi service add karein with image, description, and upfront pricing.</p>
                 </div>
               </div>
 
@@ -1660,18 +1660,18 @@ export default function ProviderDashboardPage() {
                           onClick={() => setNewService({ ...newService, pricingUnit: unit.id })}
                           className={`rounded-2xl p-3 text-left border transition relative flex flex-col justify-between ${
                             isSelected
-                              ? 'border-orange-500 bg-orange-50/70 text-orange-950 shadow-sm ring-2 ring-orange-400/40'
-                              : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                              ? 'border-orange-500 bg-orange-50/70 text-orange-950 dark:bg-orange-500/20 dark:border-orange-400 dark:text-orange-100 shadow-sm ring-2 ring-orange-400/40'
+                              : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1419] text-slate-700 dark:text-slate-200 hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-white/5'
                           }`}
                         >
                           <div className="flex items-center justify-between mb-1">
                             <span className="text-xl">{unit.icon}</span>
                             {isSelected && (
-                              <span className="h-2 w-2 rounded-full bg-orange-600" />
+                              <span className="h-2 w-2 rounded-full bg-orange-500" />
                             )}
                           </div>
                           <span className="text-xs font-extrabold">{unit.label}</span>
-                          <span className="text-[10px] text-slate-500 mt-0.5">{unit.desc}</span>
+                          <span className="text-[10px] text-slate-500 dark:text-slate-300 mt-0.5">{unit.desc}</span>
                         </button>
                       );
                     })}
@@ -1680,10 +1680,10 @@ export default function ProviderDashboardPage() {
 
                 {/* 3. DYNAMIC PRICING FIELDS */}
                 {newService.pricingUnit === 'per_hour' ? (
-                  <div className="rounded-2xl border border-orange-200/80 bg-orange-50/40 p-4 sm:p-5 space-y-4">
+                  <div className="rounded-2xl border border-orange-200/80 dark:border-orange-500/30 bg-orange-50/40 dark:bg-orange-500/10 p-4 sm:p-5 space-y-4">
                     <div className="flex items-center gap-2">
-                      <Timer className="h-4 w-4 text-orange-600" />
-                      <h4 className="text-xs font-black uppercase tracking-wider text-orange-900">
+                      <Timer className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+                      <h4 className="text-xs font-black uppercase tracking-wider text-orange-900 dark:text-orange-300">
                         Hourly Rate Configuration
                       </h4>
                     </div>
@@ -1848,21 +1848,21 @@ export default function ProviderDashboardPage() {
                 )}
 
                 {/* 4. AUTOMATED LABOUR COST & ESTIMATED TOTAL BREAKDOWN CARD */}
-                <div className="rounded-2xl border-2 border-emerald-300 bg-gradient-to-r from-emerald-50 via-teal-50 to-white p-4 sm:p-5 shadow-sm">
+                <div className="rounded-2xl border-2 border-emerald-300 dark:border-emerald-500/40 bg-gradient-to-r from-emerald-50 via-teal-50 to-white dark:from-emerald-500/15 dark:via-teal-500/10 dark:to-[#161b22] p-4 sm:p-5 shadow-sm">
                   <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
                     <div className="flex items-center gap-2">
-                      <div className="h-7 w-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                      <div className="h-7 w-7 shrink-0 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-sm">
                         <Calculator className="h-4 w-4" />
                       </div>
                       <div>
-                        <h4 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">
+                        <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
                           Automatic Price Calculation
                         </h4>
-                        <p className="text-[11px] text-slate-500">Calculated automatically for transparent customer billing</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-300">Calculated automatically for transparent customer billing</p>
                       </div>
                     </div>
                     {newService.pricingUnit === 'per_hour' && (
-                      <span className="text-[11px] font-bold text-emerald-800 bg-emerald-100/80 px-2.5 py-1 rounded-full border border-emerald-300">
+                      <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-200 bg-emerald-100/80 dark:bg-emerald-500/20 px-2.5 py-1 rounded-full border border-emerald-300 dark:border-emerald-500/35">
                         Formula: ₹{newService.hourlyRate || 0}/hr × {newService.minDurationHours} hrs
                       </span>
                     )}
@@ -2052,7 +2052,7 @@ export default function ProviderDashboardPage() {
                   Aapne abhi koi standard catalog service choose nahi ki hai. Upar wale dropdown se add karein!
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {provider.services.map((svcKey) => {
                     const matched = servicesById[svcKey] || allServices.find(s => s.id === svcKey || s.name.toLowerCase() === svcKey.toLowerCase());
                     const name = matched?.name || svcKey;
@@ -2061,17 +2061,17 @@ export default function ProviderDashboardPage() {
                     const price = matched?.price || '₹499';
 
                     return (
-                      <div key={svcKey} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:shadow-md transition flex items-center justify-between gap-3">
+                      <div key={svcKey} className="rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1419] p-4 shadow-sm hover:shadow-md transition flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-2xl shrink-0">
+                          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-500/15 text-2xl shrink-0">
                             {icon}
                           </span>
                           <div className="min-w-0">
-                            <h4 className="font-extrabold text-slate-900 text-sm truncate">{name}</h4>
-                            <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                            <h4 className="font-extrabold text-slate-900 dark:text-white text-sm truncate">{name}</h4>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-1.5">
                               <span>{category}</span>
                               <span>•</span>
-                              <span className="font-bold text-emerald-700 font-mono">{price}</span>
+                              <span className="font-bold text-emerald-700 dark:text-emerald-400 font-mono">{price}</span>
                             </p>
                           </div>
                         </div>
@@ -2080,7 +2080,7 @@ export default function ProviderDashboardPage() {
                           type="button"
                           onClick={() => void handleRemoveStandardService(svcKey)}
                           title="Remove from offerings"
-                          className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50/60 px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-100 hover:text-rose-800 transition shrink-0"
+                          className="inline-flex items-center gap-1 rounded-xl border border-rose-200 dark:border-rose-500/35 bg-rose-50/60 dark:bg-rose-500/15 px-2.5 py-1.5 text-xs font-bold text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-500/25 hover:text-rose-800 dark:hover:text-rose-200 transition shrink-0"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                           <span className="hidden sm:inline">Delete</span>
@@ -2218,18 +2218,18 @@ export default function ProviderDashboardPage() {
                         </div>
 
                         {/* Action Buttons: Edit & Delete */}
-                        <div className="p-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <div className="p-4 pt-3 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2">
                           <button
                             type="button"
                             onClick={() => handleOpenEditModal(svc, idx)}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 hover:text-blue-900 transition shadow-xs"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 dark:border-blue-500/35 bg-blue-50/70 dark:bg-blue-500/15 px-3.5 py-1.5 text-xs font-bold text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-500/25 hover:text-blue-900 dark:hover:text-blue-200 transition shadow-xs"
                           >
                             <Pencil className="h-3.5 w-3.5" /> Edit Service
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleDeleteCustomService(idx)}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/60 px-3 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-100 hover:text-rose-800 transition shadow-xs"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 dark:border-rose-500/35 bg-rose-50/60 dark:bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-500/25 hover:text-rose-800 dark:hover:text-rose-200 transition shadow-xs"
                           >
                             <Trash2 className="h-3.5 w-3.5" /> Delete
                           </button>
@@ -2502,8 +2502,8 @@ export default function ProviderDashboardPage() {
                         onClick={() => setEditServiceForm({ ...editServiceForm, pricingUnit: unit.id })}
                         className={`rounded-2xl p-2.5 text-left border transition flex items-center gap-2 ${
                           isSelected
-                            ? 'border-blue-600 bg-blue-50/70 text-blue-950 font-bold ring-2 ring-blue-400/40'
-                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            ? 'border-blue-600 bg-blue-50/70 text-blue-950 dark:bg-blue-500/20 dark:border-blue-400 dark:text-blue-100 font-bold ring-2 ring-blue-400/40'
+                            : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1419] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/5'
                         }`}
                       >
                         <span className="text-lg">{unit.icon}</span>
