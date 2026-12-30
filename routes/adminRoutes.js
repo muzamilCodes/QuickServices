@@ -11,6 +11,7 @@ const {
     approveProvider,
     rejectProvider,
     verifyProviderPayment,
+    updateProviderPayout,
     deleteProvider,
     getDashboardStats,
     getServices,
@@ -64,6 +65,7 @@ router.get('/providers', getAllProviders);
 router.put('/providers/:providerId/approve', approveProvider);
 router.put('/providers/:providerId/reject', rejectProvider);
 router.put('/providers/:providerId/verify-payment', verifyProviderPayment);
+router.put('/providers/:providerId/payout', updateProviderPayout);
 router.delete('/providers/:providerId', deleteProvider);
 
 router.get('/services', getServices);

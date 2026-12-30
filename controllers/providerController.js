@@ -5,6 +5,7 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const { sendNotification } = require('../utilities/notificationService');
 const { sendEmail, generateNotificationTemplate } = require('../utilities/emailService');
+const { computeProviderRevenue, sendAdminRegistrationEmail } = require('../utilities/providerRevenue');
 
 const escapeRegExp = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -237,6 +238,31 @@ exports.registerProvider = async (req, res) => {
                 isAvailable: true
             });
         }
+
+        // Notify Admin in-app and via email about new provider registration (non-blocking)
+        try {
+            await sendNotification({
+                recipientRole: 'admin',
+                title: 'New Service Provider Registered',
+                message: `${provider.name} registered as a ${provider.category} specialist (${provider.phone}).`,
+                type: 'system',
+                io: req.io
+            });
+        } catch (notifErr) {
+            console.warn('Provider registration notification error:', notifErr?.message || notifErr);
+        }
+
+        await sendAdminRegistrationEmail({
+            name: provider.name,
+            email: provider.email,
+            accountType: 'Service Provider',
+            createdAt: provider.createdAt || new Date(),
+            category: provider.category,
+            phone: provider.phone,
+            whatsappNumber: provider.whatsappNumber,
+            city: provider.location?.city,
+            serviceArea: provider.serviceArea,
+        });
 
         return res.status(201).json({
             success: true,
@@ -488,10 +514,25 @@ exports.getProviderBookings = async (req, res) => {
             ]
         }).populate('user', 'username email mobile').sort({ createdAt: -1 });
 
+        const revenueSummary = computeProviderRevenue(provider, assignedBookings);
+
+        const enrichedAssignedBookings = assignedBookings.map((doc) => {
+            const plain = typeof doc.toObject === 'function' ? doc.toObject() : doc;
+            const isCancelled = plain.status === 'cancelled';
+            const serviceAmount = Math.max(0, Number(plain.amount) || 0);
+            return {
+                ...plain,
+                providerEarnings: isCancelled ? 0 : serviceAmount,
+                isRevenueExcluded: isCancelled,
+                paymentStatus: plain.paymentStatus || (revenueSummary.paymentStatus === 'paid' && !isCancelled ? 'paid' : 'pending'),
+            };
+        });
+
         return res.json({
             success: true,
-            assignedBookings,
+            assignedBookings: enrichedAssignedBookings,
             availableBookings,
+            revenueSummary,
             provider
         });
     } catch (error) {

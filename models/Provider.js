@@ -153,7 +153,37 @@ const providerSchema = new mongoose.Schema({
         submittedAt: Date,
         verifiedAt: Date,
         notes: { type: String, default: '' }
-    }
+    },
+    payoutStatus: {
+        type: String,
+        enum: ['pending', 'paid'],
+        default: 'pending'
+    },
+    paidAmount: {
+        type: Number,
+        default: 0
+    },
+    lastPaymentDate: Date,
+    payoutNotes: {
+        type: String,
+        default: ''
+    },
+    payouts: [{
+        amount: { type: Number, required: true, min: 0 },
+        paymentDate: { type: Date, default: Date.now },
+        status: {
+            type: String,
+            enum: ['pending', 'paid'],
+            default: 'paid'
+        },
+        method: { type: String, default: 'upi' },
+        notes: { type: String, default: '' },
+        recordedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'User'
+        },
+        recordedAt: { type: Date, default: Date.now }
+    }]
 }, { timestamps: true });
 
 module.exports = mongoose.model('Provider', providerSchema);

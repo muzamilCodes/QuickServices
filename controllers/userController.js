@@ -3,6 +3,7 @@ const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const { sendEmail, generateOtpTemplate } = require("../utilities/emailService");
+const { sendAdminRegistrationEmail } = require("../utilities/providerRevenue");
 
 const MAX_OTP_ATTEMPTS = 5;
 const generateOtp = () => crypto.randomInt(100000, 1000000).toString();
@@ -130,6 +131,15 @@ exports.register = async (req, res) => {
       otp,
       "Account Verification"
     );
+
+    // Notify admin Gmail inbox about new customer registration (non-blocking)
+    await sendAdminRegistrationEmail({
+      name: newUser.username,
+      email: newUser.email,
+      accountType: 'Customer',
+      createdAt: newUser.createdAt || new Date(),
+      phone: newUser.mobile,
+    });
 
     return res.status(200).json({
       success: true,
@@ -354,6 +364,14 @@ exports.googleLogin = async (req, res) => {
         role: "customer",
         isVerified: true,
         isActive: true,
+      });
+
+      // Notify admin Gmail inbox about new Google customer registration (non-blocking)
+      await sendAdminRegistrationEmail({
+        name: user.username,
+        email: user.email,
+        accountType: 'Customer',
+        createdAt: user.createdAt || new Date(),
       });
     }
 

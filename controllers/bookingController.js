@@ -202,9 +202,31 @@ const createBooking = async (req, res) => {
             coupon.usedAt = new Date();
           }
 
+          let fallbackProvider = null;
+          if (bookingData.providerId) {
+            fallbackProvider = await Provider.findById(bookingData.providerId);
+          }
+          if (!fallbackProvider && bookingData.dbServiceId) {
+            const Service = require('../models/Service');
+            const dbSvc = await Service.findById(bookingData.dbServiceId);
+            if (dbSvc && dbSvc.providerId) {
+              fallbackProvider = await Provider.findById(dbSvc.providerId);
+            }
+          }
+          if (!fallbackProvider) {
+            const matchQuery = {
+              $or: [
+                { services: { $in: [bookingData.serviceType, String(bookingData.serviceType).toLowerCase()] } },
+                { category: new RegExp(`^${escapeRegExp(bookingData.serviceType)}$`, 'i') }
+              ]
+            };
+            fallbackProvider = await Provider.findOne({ isApproved: true, ...matchQuery })
+              || await Provider.findOne(matchQuery);
+          }
+
           const newBooking = new Booking({
             user: userId,
-            provider: bookingData.providerId || undefined,
+            provider: fallbackProvider ? fallbackProvider._id : (bookingData.providerId || undefined),
             serviceType: bookingData.serviceType,
             customerName: bookingData.customerName,
             customerPhone: bookingData.customerPhone,
@@ -318,12 +340,14 @@ const verifyBookingOTP = async (req, res) => {
       }
     }
     if (!matchedProvider) {
-      matchedProvider = await Provider.findOne({
+      const matchQuery = {
         $or: [
           { services: { $in: [bookingData.serviceType, String(bookingData.serviceType).toLowerCase()] } },
           { category: new RegExp(`^${escapeRegExp(bookingData.serviceType)}$`, 'i') }
         ]
-      });
+      };
+      matchedProvider = await Provider.findOne({ isApproved: true, ...matchQuery })
+        || await Provider.findOne(matchQuery);
     }
 
     const assignedProviderId = matchedProvider ? matchedProvider._id : (bookingData.providerId || undefined);
@@ -877,6 +901,12 @@ const updateBookingStatus = async (req, res) => {
     if (status === 'completed') booking.completedAt = now;
 
     await booking.save();
+
+    if (status === 'completed' && booking.provider) {
+      const provId = booking.provider._id || booking.provider;
+      const doneCount = await Booking.countDocuments({ provider: provId, status: 'completed' });
+      await Provider.findByIdAndUpdate(provId, { $set: { completedBookings: doneCount } });
+    }
 
     if (req.io) {
       req.io.to(`booking_${bookingId}`).emit('status_updated', {

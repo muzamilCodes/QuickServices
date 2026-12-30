@@ -9,6 +9,7 @@ const AccountDeletionRequest = require('../models/AccountDeletionRequest');
 const { sendNotification } = require('../utilities/notificationService');
 const bcrypt = require('bcrypt');
 const { sendEmail, generateContactReplyTemplate, generateNotificationTemplate } = require('../utilities/emailService');
+const { computeProviderRevenue, roundCurrency } = require('../utilities/providerRevenue');
 
 const escapeHtml = (value) =>
     String(value ?? '')
@@ -270,7 +271,15 @@ exports.updateBookingStatus = async (req, res) => {
         const previousStatus = booking.status;
         booking.status = status;
         if (providerId) booking.provider = providerId;
+        if (status === 'completed' && !booking.completedAt) booking.completedAt = new Date();
+        if (status === 'cancelled' && !booking.cancelledAt) booking.cancelledAt = new Date();
         await booking.save();
+
+        if (status === 'completed' && booking.provider) {
+            const provId = booking.provider._id || booking.provider;
+            const doneCount = await Booking.countDocuments({ provider: provId, status: 'completed' });
+            await Provider.findByIdAndUpdate(provId, { $set: { completedBookings: doneCount } });
+        }
 
         let loyaltyCoupon = null;
         // Trigger loyalty coupon generation only when status transitions to `completed`
@@ -527,19 +536,229 @@ exports.deleteBooking = async (req, res) => {
 // ===================== ADMIN: GET ALL PROVIDERS =====================
 exports.getAllProviders = async (req, res) => {
     try {
-        const { isApproved, page = 1, limit = 20 } = req.query;
+        const { isApproved } = req.query;
 
         const query = {};
-        if (isApproved !== undefined) query.isApproved = isApproved === 'true';
+        if (isApproved === 'true' || isApproved === 'false') {
+            query.isApproved = isApproved === 'true';
+        }
 
         const providers = await Provider.find(query)
-            .populate('userId', 'username email')
+            .populate('userId', 'username email mobile')
             .sort({ createdAt: -1 });
 
-        res.json({ success: true, providers });
+        const providerIds = providers.map((p) => p._id);
+        const bookings = providerIds.length > 0
+            ? await Booking.find({ provider: { $in: providerIds } })
+                .select('provider status amount paymentStatus createdAt')
+                .lean()
+            : [];
+
+        const bookingsByProvider = new Map();
+        for (const b of bookings) {
+            const key = String(b.provider);
+            if (!bookingsByProvider.has(key)) bookingsByProvider.set(key, []);
+            bookingsByProvider.get(key).push(b);
+        }
+
+        let totalRevenue = 0;
+        let completedRevenue = 0;
+        let totalPaid = 0;
+        let totalPending = 0;
+        let paidProviders = 0;
+        let pendingPayoutProviders = 0;
+
+        const enrichedProviders = providers.map((doc) => {
+            const plain = doc.toObject();
+            const providerBookings = bookingsByProvider.get(String(doc._id)) || [];
+            const revenue = computeProviderRevenue(plain, providerBookings);
+
+            totalRevenue += revenue.totalEarnings;
+            completedRevenue += revenue.completedEarnings;
+            totalPaid += revenue.paidAmount;
+            totalPending += revenue.pendingAmount;
+            if (revenue.paymentStatus === 'paid') paidProviders += 1;
+            else pendingPayoutProviders += 1;
+
+            return {
+                ...plain,
+                totalBookings: revenue.totalBookings,
+                completedBookings: revenue.completedBookings,
+                revenue,
+            };
+        });
+
+        res.json({
+            success: true,
+            providers: enrichedProviders,
+            summary: {
+                totalProviders: enrichedProviders.length,
+                approvedProviders: enrichedProviders.filter((p) => p.isApproved).length,
+                pendingProviders: enrichedProviders.filter((p) => !p.isApproved).length,
+                totalRevenue: roundCurrency(totalRevenue),
+                completedRevenue: roundCurrency(completedRevenue),
+                totalPaid: roundCurrency(totalPaid),
+                totalPending: roundCurrency(totalPending),
+                paidProviders,
+                pendingPayoutProviders,
+            }
+        });
 
     } catch (error) {
         console.error(error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+// ===================== ADMIN: UPDATE PROVIDER PAYOUT / REVENUE PAYMENT =====================
+exports.updateProviderPayout = async (req, res) => {
+    try {
+        const { providerId } = req.params;
+        const { status, amount, paymentDate, method = 'upi', notes = '', mode = 'add' } = req.body || {};
+
+        if (!['paid', 'pending'].includes(status)) {
+            return res.status(400).json({ success: false, message: 'Payment status must be "paid" or "pending".' });
+        }
+
+        const provider = await Provider.findById(providerId);
+        if (!provider) {
+            return res.status(404).json({ success: false, message: 'Provider not found' });
+        }
+
+        const providerBookings = await Booking.find({ provider: provider._id })
+            .select('status amount paymentStatus')
+            .lean();
+        const currentRevenue = computeProviderRevenue(provider, providerBookings);
+
+        const parsedDate = paymentDate ? new Date(paymentDate) : new Date();
+        if (Number.isNaN(parsedDate.getTime())) {
+            return res.status(400).json({ success: false, message: 'Invalid payment date.' });
+        }
+
+        const hasExplicitAmount = amount !== undefined && amount !== null && String(amount).trim() !== '';
+        let numericAmount = 0;
+        if (hasExplicitAmount) {
+            numericAmount = Number(amount);
+            if (!Number.isFinite(numericAmount) || numericAmount < 0) {
+                return res.status(400).json({ success: false, message: 'Amount must be a valid non-negative number.' });
+            }
+            numericAmount = roundCurrency(numericAmount);
+        } else if (status === 'paid') {
+            numericAmount = mode === 'set' ? currentRevenue.totalEarnings : currentRevenue.pendingAmount;
+        }
+
+        const cleanNotes = typeof notes === 'string' ? notes.trim().slice(0, 300) : '';
+        const cleanMethod = ['upi', 'bank_transfer', 'cash', 'other'].includes(String(method).toLowerCase())
+            ? String(method).toLowerCase()
+            : 'upi';
+
+        if (!Array.isArray(provider.payouts)) provider.payouts = [];
+
+        if (status === 'pending') {
+            // Admin set status back to Pending (either reset to 0 or keep partial paid amount)
+            if (mode === 'set' || hasExplicitAmount) {
+                provider.payouts = numericAmount > 0
+                    ? [{
+                        amount: numericAmount,
+                        paymentDate: parsedDate,
+                        status: 'paid',
+                        method: cleanMethod,
+                        notes: cleanNotes || 'Partial payment recorded',
+                        recordedBy: req.userId,
+                        recordedAt: new Date(),
+                    }]
+                    : [];
+                provider.paidAmount = numericAmount;
+                provider.lastPaymentDate = numericAmount > 0 ? parsedDate : null;
+            } else {
+                provider.payouts = [];
+                provider.paidAmount = 0;
+                provider.lastPaymentDate = null;
+            }
+            provider.payoutStatus = 'pending';
+            provider.payoutNotes = cleanNotes;
+        } else {
+            // Marking Paid / Recording a payout
+            if (mode === 'set') {
+                provider.payouts = numericAmount > 0
+                    ? [{
+                        amount: numericAmount,
+                        paymentDate: parsedDate,
+                        status: 'paid',
+                        method: cleanMethod,
+                        notes: cleanNotes,
+                        recordedBy: req.userId,
+                        recordedAt: new Date(),
+                    }]
+                    : [];
+            } else if (numericAmount > 0) {
+                provider.payouts.push({
+                    amount: numericAmount,
+                    paymentDate: parsedDate,
+                    status: 'paid',
+                    method: cleanMethod,
+                    notes: cleanNotes,
+                    recordedBy: req.userId,
+                    recordedAt: new Date(),
+                });
+            }
+            provider.payoutStatus = status;
+            provider.payoutNotes = cleanNotes;
+        }
+
+        const updatedRevenue = computeProviderRevenue(provider, providerBookings);
+        provider.paidAmount = updatedRevenue.paidAmount;
+        provider.payoutStatus = updatedRevenue.paymentStatus;
+        provider.lastPaymentDate = updatedRevenue.lastPaymentDate || (status === 'paid' && numericAmount > 0 ? parsedDate : provider.lastPaymentDate);
+        await provider.save();
+
+        // Sync Booking.paymentStatus so provider & admin dashboards stay aligned
+        if (updatedRevenue.paymentStatus === 'paid' && updatedRevenue.totalEarnings > 0) {
+            await Booking.updateMany(
+                { provider: provider._id, status: { $ne: 'cancelled' } },
+                { $set: { paymentStatus: 'paid' } }
+            );
+        } else if (updatedRevenue.paymentStatus === 'pending' && updatedRevenue.paidAmount === 0) {
+            await Booking.updateMany(
+                { provider: provider._id, status: { $ne: 'cancelled' }, paymentStatus: 'paid' },
+                { $set: { paymentStatus: 'pending' } }
+            );
+        }
+
+        const finalRevenue = computeProviderRevenue(provider, providerBookings);
+
+        if (provider.userId) {
+            try {
+                await sendNotification({
+                    recipient: provider.userId,
+                    recipientRole: 'provider',
+                    title: finalRevenue.paymentStatus === 'paid' ? 'Payout Marked Paid' : 'Payout Status Updated',
+                    message: finalRevenue.paymentStatus === 'paid'
+                        ? `Admin recorded a payout of ₹${numericAmount || finalRevenue.paidAmount}. Total paid: ₹${finalRevenue.paidAmount}.`
+                        : `Your payout status is Pending. Paid: ₹${finalRevenue.paidAmount}, Pending: ₹${finalRevenue.pendingAmount}.`,
+                    type: 'system',
+                    io: req.io,
+                });
+            } catch (notifErr) {
+                console.warn('Payout notification error:', notifErr?.message || notifErr);
+            }
+        }
+
+        res.json({
+            success: true,
+            message: finalRevenue.paymentStatus === 'paid'
+                ? 'Provider payout recorded and marked as Paid.'
+                : 'Provider payment tracking updated.',
+            provider: {
+                ...provider.toObject(),
+                totalBookings: finalRevenue.totalBookings,
+                completedBookings: finalRevenue.completedBookings,
+                revenue: finalRevenue,
+            },
+            revenue: finalRevenue,
+        });
+    } catch (error) {
+        console.error('updateProviderPayout error:', error);
         res.status(500).json({ success: false, message: error.message });
     }
 };
@@ -1158,20 +1377,60 @@ exports.getAnalytics = async (req, res) => {
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const [totalBookings, monthlyBookings, todayBookings, completedBookings, cancelledBookings, totalRevenue, pendingProviders, totalUsers, totalProviders] = await Promise.all([
+    const [totalBookings, monthlyBookings, todayBookings, completedBookings, cancelledBookings, activeRevenueAgg, completedRevenueAgg, pendingProviders, totalUsers, totalProviders, allProviders, providerBookings] = await Promise.all([
       Booking.countDocuments(),
       Booking.countDocuments({ createdAt: { $gte: startOfMonth } }),
       Booking.countDocuments({ createdAt: { $gte: startOfDay } }),
       Booking.countDocuments({ status: 'completed' }),
       Booking.countDocuments({ status: 'cancelled' }),
+      Booking.aggregate([{ $match: { status: { $ne: 'cancelled' } } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
       Booking.aggregate([{ $match: { status: 'completed' } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
       Provider.countDocuments({ isApproved: false }),
       require('../models/userModel').User.countDocuments(),
-      Provider.countDocuments()
+      Provider.countDocuments(),
+      Provider.find({}).select('payouts paidAmount payoutStatus lastPaymentDate').lean(),
+      Booking.find({ provider: { $ne: null } }).select('provider status amount').lean(),
     ]);
+
+    const grouped = new Map();
+    for (const b of providerBookings) {
+      const k = String(b.provider);
+      if (!grouped.has(k)) grouped.set(k, []);
+      grouped.get(k).push(b);
+    }
+
+    let providerTotalRevenue = 0;
+    let totalPaid = 0;
+    let totalPending = 0;
+    for (const p of allProviders) {
+      const r = computeProviderRevenue(p, grouped.get(String(p._id)) || []);
+      providerTotalRevenue += r.totalEarnings;
+      totalPaid += r.paidAmount;
+      totalPending += r.pendingAmount;
+    }
+
     // Top services
     const topServices = await Booking.aggregate([{ $group: { _id: '$serviceType', count: { $sum: 1 } } }, { $sort: { count: -1 } }, { $limit: 5 }]);
-    res.json({ success: true, analytics: { totalBookings, monthlyBookings, todayBookings, completedBookings, cancelledBookings, totalRevenue: totalRevenue[0]?.total || 0, pendingProviders, totalUsers, totalProviders, topServices, cancellationRate: totalBookings > 0 ? Math.round((cancelledBookings / totalBookings) * 100) : 0 } });
+    res.json({
+      success: true,
+      analytics: {
+        totalBookings,
+        monthlyBookings,
+        todayBookings,
+        completedBookings,
+        cancelledBookings,
+        totalRevenue: roundCurrency(activeRevenueAgg[0]?.total || 0),
+        completedRevenue: roundCurrency(completedRevenueAgg[0]?.total || 0),
+        providerTotalRevenue: roundCurrency(providerTotalRevenue),
+        totalPaid: roundCurrency(totalPaid),
+        totalPending: roundCurrency(totalPending),
+        pendingProviders,
+        totalUsers,
+        totalProviders,
+        topServices,
+        cancellationRate: totalBookings > 0 ? Math.round((cancelledBookings / totalBookings) * 100) : 0,
+      },
+    });
   } catch (error) { res.status(500).json({ success: false, message: error.message }); }
 };
 
