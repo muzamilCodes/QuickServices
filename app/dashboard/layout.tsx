@@ -30,6 +30,7 @@ import { useAuthStore } from '@/store/authStore';
 import { getApiBaseUrl } from '@/lib/apiBase';
 import UserAvatar from '@/components/UserAvatar';
 import InstallAppButton from '@/components/InstallAppButton';
+import ThemeToggle from '@/components/ThemeToggle';
 
 const NAV_ITEMS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, exact: true },
@@ -109,27 +110,31 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="min-h-screen bg-[#f1f5f9] text-slate-800 antialiased font-sans flex flex-col">
-      {/* ── TOP NAVBAR (as seen in screenshot) ────────────────────────── */}
-      <header className="sticky top-0 z-40 bg-white border-b border-slate-200/80 shadow-sm">
-        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#f1f5f9] dark:bg-[#090d14] text-slate-800 dark:text-slate-100 antialiased font-sans flex flex-col">
+      {/* ── TOP NAVBAR ─────────────────────────────────────────────── */}
+      <header className="sticky top-0 z-40 bg-white/95 dark:bg-[#0d1117]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10 shadow-sm">
+        <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-6 lg:px-8">
           {/* Logo & Slogan */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
             <button
               onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100"
+              className="lg:hidden flex h-8 w-8 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 shrink-0"
               aria-label="Toggle menu"
             >
-              <Menu className="h-6 w-6" />
+              <Menu className="h-5 w-5" />
             </button>
 
-            <Link href="/" className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-700 to-sky-500 shadow-md shadow-blue-500/25 text-white">
-                <Wrench className="h-5 w-5" />
+            <Link href="/" className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+              <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] shadow-md shadow-blue-500/25 text-white">
+                <BriefcaseBusiness className="h-4 w-4 sm:h-5 sm:w-5" />
               </div>
-              <div>
-                <span className="text-lg font-black tracking-tight text-slate-950">QuickServices</span>
-                <span className="block text-[10px] font-semibold text-slate-400 -mt-1 tracking-wide">{tagline}</span>
+              <div className="min-w-0">
+                <span className="block text-sm sm:text-lg font-black tracking-tight text-slate-950 dark:text-white truncate leading-none">
+                  QuickServices
+                </span>
+                <span className="hidden sm:block text-[10px] font-semibold text-slate-400 mt-0.5 tracking-wide truncate">
+                  {tagline}
+                </span>
               </div>
             </Link>
           </div>
@@ -155,18 +160,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </nav>
 
           {/* Right User Bar */}
-          <div className="flex items-center gap-2 sm:gap-3 lg:gap-4">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 lg:gap-3 shrink-0">
             <InstallAppButton variant="mobile-icon" className="hidden sm:inline-flex" />
+            <ThemeToggle className="!h-8 !w-8 sm:!h-9 sm:!w-9" />
 
             {/* Notification Bell */}
             <Link
               href="/dashboard/notifications"
-              className="relative flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 transition"
+              className="relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-white/15 transition"
               title="Notifications"
             >
-              <Bell className="h-5 w-5" />
+              <Bell className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
               {notifCount > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white ring-2 ring-white">
+                <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-black text-white ring-2 ring-white dark:ring-[#0d1117]">
                   {notifCount}
                 </span>
               )}
@@ -175,14 +181,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             {/* Profile Avatar & Name */}
             <Link
               href="/dashboard/settings"
-              className="flex items-center gap-2.5 rounded-full p-1 pl-1.5 pr-3 hover:bg-slate-100 transition"
+              className="flex items-center gap-2 rounded-full p-0.5 sm:p-1 sm:pr-3 hover:bg-slate-100 dark:hover:bg-white/10 transition"
             >
               <UserAvatar
                 src={user?.profilePic}
                 name={userName}
-                className="h-9 w-9 rounded-full border-2 border-white shadow-sm ring-1 ring-slate-200"
+                className="h-8 w-8 sm:h-9 sm:w-9 rounded-full border-2 border-white dark:border-white/20 shadow-sm ring-1 ring-slate-200 dark:ring-white/10"
               />
-              <span className="hidden sm:inline text-sm font-bold text-slate-900">{userName}</span>
+              <span className="hidden sm:inline text-sm font-bold text-slate-900 dark:text-white max-w-[120px] truncate">{userName}</span>
             </Link>
           </div>
         </div>
@@ -230,22 +236,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
           </div>
 
-          {/* Bottom Scenic Kashmir Card */}
+          {/* Bottom Clean Kashmir Service Area Card (no background photo) */}
           <div className="p-4 pt-0">
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-t from-slate-950/90 via-slate-900/50 to-transparent p-3 text-white border border-white/10">
-              <div
-                className="absolute inset-0 bg-cover bg-center opacity-40"
-                style={{
-                  backgroundImage:
-                    "url('https://images.unsplash.com/photo-1595815771614-ade9d652a65d?auto=format&fit=crop&w=600&q=80')",
-                }}
-              />
-              <div className="relative z-10 pt-16">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-white/90">
-                  <MapPin className="h-3.5 w-3.5 text-red-400" />
-                  <span>Handwara, Kashmir</span>
-                </div>
+            <div className="rounded-2xl bg-[linear-gradient(135deg,rgba(15,98,201,0.35),rgba(255,138,61,0.22))] p-3.5 text-white border border-white/10 space-y-1">
+              <div className="flex items-center gap-1.5 text-xs font-extrabold text-white">
+                <MapPin className="h-3.5 w-3.5 text-[#ff9f5a] shrink-0" />
+                <span>Handwara, Kashmir</span>
               </div>
+              <p className="text-[11px] text-blue-100/80 leading-snug">
+                Verified doorstep experts across Valley districts.
+              </p>
             </div>
           </div>
         </aside>
@@ -316,7 +316,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         )}
 
         {/* Main Content Area */}
-        <main className="flex-1 min-w-0 overflow-y-auto pb-24 md:pb-0">
+        <main className="flex-1 min-w-0 w-full max-w-full overflow-x-clip overflow-y-auto pb-24 md:pb-0">
           {children}
         </main>
       </div>

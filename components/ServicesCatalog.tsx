@@ -341,7 +341,7 @@ export default function ServicesCatalog({
   };
 
   return (
-    <section className="py-10 px-4 sm:px-6 lg:px-8 border-t border-slate-200 dark:border-white/8 bg-[var(--background)]">
+    <section className="py-8 sm:py-10 px-3 sm:px-6 lg:px-8 border-t border-slate-200 dark:border-white/8 bg-[var(--background)]">
       <div className="mx-auto max-w-screen-2xl">
         
         {/* Mobile Filter Toggle */}
@@ -675,45 +675,45 @@ export default function ServicesCatalog({
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-5">
                 {filteredServices.slice(0, visibleCount).map((service, idx) => {
                   const cardKey = `${service.id || service._id || 'service'}-${idx}`;
                   const imageSrc = brokenImages.has(cardKey) ? FALLBACK_IMAGE : service.image;
                   return (
                   <div
                     key={cardKey}
-                    className="group flex flex-col justify-between overflow-hidden rounded-3xl border border-slate-200 dark:border-white/8 shadow-sm transition hover:shadow-xl hover:shadow-black/30 hover:-translate-y-1 duration-300 bg-white dark:bg-[#161b22]"
+                    className="group min-w-0 flex flex-col justify-between overflow-hidden rounded-2xl sm:rounded-3xl border border-slate-200 dark:border-white/8 shadow-sm transition hover:shadow-xl hover:shadow-black/30 hover:-translate-y-1 duration-300 bg-white dark:bg-[#161b22]"
                   >
                     {/* Image Header */}
-                    <div className="relative h-44 w-full overflow-hidden bg-slate-100">
+                    <div className="relative h-28 sm:h-44 w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
                       <Image
                         src={imageSrc}
                         alt={`${service.name} - QuickServices Verified Home Service Kashmir`}
                         fill
                         unoptimized={isUnoptimizable(imageSrc)}
-                        sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw"
+                        sizes="(max-width: 640px) 50vw, (max-width: 1280px) 50vw, 25vw"
                         className="object-cover transition duration-500 group-hover:scale-105"
                         onError={() =>
                           setBrokenImages((prev) => (prev.has(cardKey) ? prev : new Set(prev).add(cardKey)))
                         }
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/40 via-transparent to-transparent" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-transparent" />
                       
                       {/* Category Badge */}
-                      <span className="absolute top-3 left-3 rounded-full bg-white/95 dark:bg-slate-900/90 border border-slate-200/50 dark:border-white/10 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wider text-slate-900 dark:text-white shadow-sm backdrop-blur-sm">
+                      <span className="absolute top-2 left-2 sm:top-3 sm:left-3 max-w-[calc(100%-16px)] truncate rounded-full bg-white/95 dark:bg-slate-900/90 border border-slate-200/50 dark:border-white/10 px-2 py-0.5 sm:px-3 sm:py-1 text-[8px] sm:text-[10px] font-extrabold uppercase tracking-wider text-slate-900 dark:text-white shadow-sm backdrop-blur-sm">
                         {service.category}
                       </span>
 
                       {/* Icon Bubble */}
-                      <span className="absolute bottom-3 right-3 flex h-9 w-9 items-center justify-center rounded-2xl bg-white/95 dark:bg-slate-800/90 border border-slate-200/50 dark:border-white/10 text-base shadow-md backdrop-blur-sm text-slate-900 dark:text-white">
+                      <span className="absolute bottom-2 right-2 sm:bottom-3 sm:right-3 flex h-7 w-7 sm:h-9 sm:w-9 items-center justify-center rounded-xl sm:rounded-2xl bg-white/95 dark:bg-slate-800/90 border border-slate-200/50 dark:border-white/10 text-xs sm:text-base shadow-md backdrop-blur-sm text-slate-900 dark:text-white">
                         {service.icon}
                       </span>
                     </div>
 
                     {/* Card Content */}
-                    <div className="p-5 flex flex-col flex-1 justify-between space-y-4">
-                      <div>
-                        <h3 className="font-extrabold text-base text-slate-900 dark:text-white group-hover:text-[#4f9cff] transition leading-snug">
+                    <div className="p-2.5 sm:p-5 flex flex-col flex-1 justify-between gap-2.5 sm:gap-4 min-w-0">
+                      <div className="min-w-0">
+                        <h3 className="font-extrabold text-[13px] sm:text-base text-slate-900 dark:text-white group-hover:text-[#4f9cff] transition leading-snug line-clamp-2">
                           <Link
                             href={
                               service.id && servicesById[service.id]
@@ -728,50 +728,51 @@ export default function ServicesCatalog({
 
                         {service.submittedBy && (
                           <div className="mt-1">
-                            <span className="inline-flex items-center gap-1 text-[10px] text-orange-600 dark:text-orange-400 font-bold bg-orange-50 dark:bg-orange-500/10 px-2 py-0.5 rounded-md">
-                              ★ Verified Specialist: {service.submittedBy}
+                            <span className="inline-flex max-w-full items-center gap-0.5 text-[9px] sm:text-[10px] text-orange-600 dark:text-orange-400 font-bold bg-orange-50 dark:bg-orange-500/10 px-1.5 sm:px-2 py-0.5 rounded-md truncate">
+                              <span className="truncate">★ {service.submittedBy}</span>
                             </span>
                           </div>
                         )}
 
                         {/* Rating & Review Count — shown only once real reviews exist */}
                         {(service.rating ?? 0) > 0 && (service.reviewsCount ?? 0) > 0 && (
-                          <div className="mt-1.5 flex items-center gap-1.5 text-xs">
-                            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                          <div className="mt-1 flex items-center gap-1 text-[10px] sm:text-xs">
+                            <Star className="h-3 w-3 sm:h-3.5 sm:w-3.5 fill-amber-400 text-amber-400 shrink-0" />
                             <span className="font-bold text-slate-700 dark:text-slate-200">{service.rating!.toFixed(1)}</span>
-                            <span className="text-slate-500 dark:text-slate-400 font-medium">({service.reviewsCount} reviews)</span>
+                            <span className="text-slate-500 dark:text-slate-400 font-medium truncate">({service.reviewsCount})</span>
                           </div>
                         )}
 
                         {/* Description */}
-                        <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
+                        <p className="mt-1.5 text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 line-clamp-2 leading-snug sm:leading-relaxed">
                           {service.description}
                         </p>
 
                         {/* ETA / Feature Pill */}
-                        <div className="mt-3 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/50 dark:border-emerald-800/40 px-2.5 py-1 rounded-lg w-fit">
-                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                          <span>{service.eta}</span>
+                        <div className="mt-2 hidden sm:flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/50 dark:border-emerald-800/40 px-2.5 py-1 rounded-lg w-fit max-w-full">
+                          <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <span className="truncate">{service.eta}</span>
                         </div>
                       </div>
 
                       {/* Price & Book Button */}
-                      <div className="pt-3 border-t border-slate-100 dark:border-white/8 flex items-center justify-between gap-2">
+                      <div className="pt-2 sm:pt-3 border-t border-slate-100 dark:border-white/8 flex items-center justify-between gap-1.5 sm:gap-2">
                         <div className="min-w-0">
-                          <span className="block text-lg font-black leading-tight text-slate-900 dark:text-white font-mono">
+                          <span className="block text-sm sm:text-lg font-black leading-tight text-slate-900 dark:text-white font-mono">
                             {service.price}
                           </span>
-                          <span className="block text-[10px] leading-tight text-slate-500 dark:text-slate-400 truncate">
-                            per {service.priceUnit}
+                          <span className="block text-[9px] sm:text-[10px] leading-tight text-slate-500 dark:text-slate-400 truncate">
+                            /{service.priceUnit}
                           </span>
                         </div>
 
                         <button
                           type="button"
                           onClick={() => router.push(`/booking?service=${service.id}`)}
-                          className="shrink-0 whitespace-nowrap rounded-xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-3.5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-600/20 transition hover:opacity-95 active:scale-95"
+                          className="shrink-0 whitespace-nowrap rounded-lg sm:rounded-xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] px-2.5 py-1.5 sm:px-3.5 sm:py-2.5 text-[11px] sm:text-xs font-extrabold text-white shadow-md shadow-blue-600/20 transition hover:opacity-95 active:scale-95"
                         >
-                          Book Now
+                          <span className="sm:hidden">Book</span>
+                          <span className="hidden sm:inline">Book Now</span>
                         </button>
                       </div>
                     </div>
