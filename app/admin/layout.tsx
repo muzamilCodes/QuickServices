@@ -47,8 +47,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const isAdmin = Boolean(user?.isAdmin || user?.role === 'admin');
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      router.push('/login');
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+    const hasValidToken = Boolean(
+      token && token !== 'null' && token !== 'undefined' && token.trim().length > 10
+    );
+    if (!hasValidToken || (!isLoading && !isAuthenticated)) {
+      router.replace('/login');
       return;
     }
     if (!isLoading && isAuthenticated && !isAdmin && pathname !== '/admin') {
@@ -68,12 +72,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     router.push('/');
   };
 
+  // Never show any admin UI while checking auth or redirecting to /login
   if (isLoading || !isAuthenticated) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#f1f5f9] text-slate-500 dark:bg-[#090d14] dark:text-slate-300">
-        Loading admin panel...
-      </div>
-    );
+    return null;
+  }
+
+  // Non-admins visiting /admin only see the page guard (never the admin chrome)
+  if (!isAdmin) {
+    return pathname === '/admin' ? <>{children}</> : null;
   }
 
   const renderNavLinks = (onClick?: () => void) =>

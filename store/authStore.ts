@@ -67,10 +67,17 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   checkAuth: () => {
     const token = localStorage.getItem('token');
-    const user = parseStoredUser();
+    const hasValidToken = Boolean(
+      token && token !== 'null' && token !== 'undefined' && token.trim().length > 10
+    );
+    if (!hasValidToken && token) {
+      localStorage.removeItem('token');
+      localStorage.removeItem('user');
+    }
+    const user = hasValidToken ? parseStoredUser() : null;
     set({
       user,
-      isAuthenticated: Boolean(token),
+      isAuthenticated: hasValidToken,
       isLoading: false,
     });
   },

@@ -46,6 +46,7 @@ export default function MobileBottomNav() {
   const isAdmin = Boolean(user?.isAdmin || user?.role === 'admin');
   const isProvider = user?.role === 'provider';
   const onAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
+  if (onAdminRoute && (!isAuthenticated || !isAdmin)) return null;
   const onProviderDashboard =
     pathname.startsWith('/dashboard/provider') || (isProvider && pathname.startsWith('/dashboard'));
 

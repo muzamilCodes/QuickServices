@@ -212,8 +212,9 @@ export default function AdminPage() {
   };
 
   useEffect(() => {
-    if (!isLoading && !isAuthenticated) {
-      router.push('/login');
+    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+    if (!token || (!isLoading && !isAuthenticated)) {
+      router.replace('/login');
       return;
     }
 
@@ -223,7 +224,11 @@ export default function AdminPage() {
     }
   }, [isAuthenticated, isLoading, loadAdminData, router]);
 
-  if (isLoading || loading) {
+  if (isLoading || !isAuthenticated) {
+    return null;
+  }
+
+  if (loading) {
     return <div className="flex min-h-screen items-center justify-center text-slate-500 dark:text-slate-300">Loading admin dashboard...</div>;
   }
 

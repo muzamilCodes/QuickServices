@@ -88,7 +88,7 @@ interface ProviderProfile {
   location?: { city?: string; address?: string; lat?: number; lng?: number };
   pricePerHour: number;
   pricingDetails: string;
-  availability?: { days?: string[]; hours?: string };
+  availability?: { days?: string[]; hours?: string; timeSlots?: string[] };
   description: string;
   profilePicture: string;
   isApproved: boolean;
@@ -114,6 +114,9 @@ interface RevenueSummary {
   cancelledBookings: number;
   totalEarnings: number;
   completedEarnings: number;
+  dailyEarnings?: number;
+  weeklyEarnings?: number;
+  monthlyEarnings?: number;
   paidAmount: number;
   pendingAmount: number;
   paymentStatus: 'paid' | 'pending';
@@ -126,7 +129,9 @@ interface BookingItem {
   serviceType: string;
   customerName: string;
   customerPhone: string;
-  address?: { fullAddress?: string; city?: string; pincode?: string };
+  address?: { fullAddress?: string; city?: string; district?: string; area?: string; pincode?: string };
+  addressLocked?: boolean;
+  additionalCharge?: { amount?: number; status?: string; reason?: string };
   description?: string;
   preferredDate?: string;
   preferredTime?: string;
@@ -170,18 +175,19 @@ export default function ProviderDashboardPage() {
   const [bookingFilter, setBookingFilter] = useState<'all' | 'active' | 'completed' | 'cancelled'>('all');
   const [dismissedRequestIds, setDismissedRequestIds] = useState<string[]>([]);
 
-  // New Service Form State with Dynamic Pricing Units
+  // New Service Form State with Dynamic Pricing Units (starts clean — no pre-filled fake defaults)
   const [newService, setNewService] = useState({
     name: '',
-    category: 'Plumbing',
-    image: 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80',
-    pricingUnit: 'per_hour' as 'per_hour' | 'per_visit' | 'per_day' | 'per_job',
-    hourlyRate: 300,
-    minDurationHours: 2,
+    icon: '🔧',
+    category: '',
+    image: '',
+    pricingUnit: 'per_visit' as 'per_hour' | 'per_visit' | 'per_day' | 'per_job',
+    hourlyRate: 0,
+    minDurationHours: 1,
     additionalTimeBilling: '1 hour' as '30 minutes' | '1 hour',
     visitingCharges: 0,
     materialCharges: 0,
-    basePrice: 499,
+    basePrice: 0,
     description: '',
     details: ''
   });
@@ -238,11 +244,27 @@ export default function ProviderDashboardPage() {
     pricePerHour: 499,
     pricingDetails: '',
     workingHours: '',
+    timeSlots: [
+      '09:00 AM - 11:00 AM',
+      '11:00 AM - 01:00 PM',
+      '02:00 PM - 04:00 PM',
+      '04:00 PM - 06:00 PM',
+      '06:00 PM - 08:00 PM'
+    ] as string[],
     description: '',
     profilePicture: '',
     isAvailable: true
   });
   const [savingProfile, setSavingProfile] = useState(false);
+
+  // Revised Estimate (Additional Charge) Modal State
+  const [estimateModal, setEstimateModal] = useState<{ open: boolean; bookingId: string; customerName: string }>({
+    open: false,
+    bookingId: '',
+    customerName: '',
+  });
+  const [estimateForm, setEstimateForm] = useState({ reason: '', material: 0, labour: 0 });
+  const [sendingEstimate, setSendingEstimate] = useState(false);
 
   const handleProfileImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target;
@@ -360,6 +382,15 @@ export default function ProviderDashboardPage() {
           pricePerHour: profData.provider.pricePerHour || 499,
           pricingDetails: profData.provider.pricingDetails || '',
           workingHours: profData.provider.availability?.hours || '08:00 AM - 08:00 PM',
+          timeSlots: Array.isArray(profData.provider.availability?.timeSlots) && profData.provider.availability.timeSlots.length > 0
+            ? profData.provider.availability.timeSlots
+            : [
+                '09:00 AM - 11:00 AM',
+                '11:00 AM - 01:00 PM',
+                '02:00 PM - 04:00 PM',
+                '04:00 PM - 06:00 PM',
+                '06:00 PM - 08:00 PM'
+              ],
           description: profData.provider.description || '',
           profilePicture: profData.provider.profilePicture || '',
           isAvailable: profData.provider.isAvailable !== false
@@ -498,23 +529,35 @@ export default function ProviderDashboardPage() {
   // Handle Adding a New Custom Service
   const handleAddCustomService = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      toast.error('You are offline. Reconnect before submitting a service.');
+      return;
+    }
     if (!newService.name.trim()) {
-      toast.error('Please enter service name');
+      toast.error('Please enter a service name.');
+      return;
+    }
+    if (!newService.category.trim()) {
+      toast.error('Please enter or choose a service category.');
+      return;
+    }
+    if (!newService.description.trim()) {
+      toast.error('Please write a short description of your service.');
       return;
     }
 
     if (newService.pricingUnit === 'per_hour') {
       if (!newService.hourlyRate || Number(newService.hourlyRate) <= 0) {
-        toast.error('Please enter a valid Hourly Rate greater than ₹0');
+        toast.error('Please enter a valid Hourly Rate greater than ₹0.');
         return;
       }
       if (!newService.minDurationHours || Number(newService.minDurationHours) < 1) {
-        toast.error('Minimum booking duration must be at least 1 hour');
+        toast.error('Minimum booking duration must be at least 1 hour.');
         return;
       }
     } else {
       if (!newService.basePrice || Number(newService.basePrice) <= 0) {
-        toast.error('Please enter a valid Service Price greater than ₹0');
+        toast.error('Please enter a valid Service Price greater than ₹0.');
         return;
       }
     }
@@ -523,10 +566,10 @@ export default function ProviderDashboardPage() {
     try {
       const token = localStorage.getItem('token');
       const detailsList = newService.details
-        ? newService.details.split(',').map(s => s.trim()).filter(Boolean)
-        : [newService.description || newService.name];
+        ? newService.details.split(',').map((s) => s.trim()).filter(Boolean)
+        : [newService.description.trim()];
 
-      // Submit directly to Admin for approval
+      // Send base labour price (NOT totalEstimatedPrice) — backend adds visitingCharges + materialCharges once
       const res = await fetch(`${API_URL}/providers/submit-service`, {
         method: 'POST',
         headers: {
@@ -535,35 +578,37 @@ export default function ProviderDashboardPage() {
         },
         body: JSON.stringify({
           name: newService.name.trim(),
-          category: newService.category || 'General Maintenance',
-          image: newService.image || 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80',
+          icon: newService.icon || '🔧',
+          category: newService.category.trim(),
+          image: newService.image.trim(),
           pricingUnit: newService.pricingUnit,
           hourlyRate: Number(newService.hourlyRate) || 0,
           minDurationHours: Number(newService.minDurationHours) || 1,
           additionalTimeBilling: newService.additionalTimeBilling,
-          visitingCharges: Number(newService.visitingCharges) || 0,
-          materialCharges: Number(newService.materialCharges) || 0,
-          price: calculatedTotalEstimatedPrice,
+          visitingCharges: Math.max(0, Number(newService.visitingCharges) || 0),
+          materialCharges: Math.max(0, Number(newService.materialCharges) || 0),
+          price: newService.pricingUnit === 'per_hour' ? calculatedLabourCost : Math.max(0, Number(newService.basePrice) || 0),
           priceUnit: newService.pricingUnit === 'per_hour' ? 'hour' : (newService.pricingUnit === 'per_day' ? 'day' : (newService.pricingUnit === 'per_job' ? 'job' : 'visit')),
-          description: newService.description || newService.name.trim(),
+          description: newService.description.trim(),
           details: detailsList
         })
       });
 
       const data = await res.json();
       if (data.success) {
-        toast.success('🎉 Service submitted to Admin for approval! Once approved, it will go live on the website.');
+        toast.success('Service submitted to Admin for approval! Once approved, it goes live automatically.');
         setNewService({
           name: '',
-          category: 'Plumbing',
-          image: 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80',
-          pricingUnit: 'per_hour',
-          hourlyRate: 300,
-          minDurationHours: 2,
+          icon: '🔧',
+          category: '',
+          image: '',
+          pricingUnit: 'per_visit',
+          hourlyRate: 0,
+          minDurationHours: 1,
           additionalTimeBilling: '1 hour',
           visitingCharges: 0,
           materialCharges: 0,
-          basePrice: 499,
+          basePrice: 0,
           description: '',
           details: ''
         });
@@ -853,7 +898,8 @@ export default function ProviderDashboardPage() {
           pricePerHour: Number(editForm.pricePerHour),
           pricingDetails: editForm.pricingDetails,
           availability: {
-            hours: editForm.workingHours
+            hours: editForm.workingHours,
+            timeSlots: editForm.timeSlots
           },
           description: editForm.description,
           profilePicture: editForm.profilePicture,
@@ -913,7 +959,7 @@ export default function ProviderDashboardPage() {
     );
   }
 
-  const activeStatuses = ['pending', 'accepted', 'on-the-way', 'in-progress'];
+  const activeStatuses = ['pending', 'accepted', 'on-the-way', 'arrived', 'in-progress', 'rescheduled'];
   const activeBookingsCount = assignedBookings.filter((b) => activeStatuses.includes(b.status)).length;
   const completedBookingsCount = assignedBookings.filter((b) => b.status === 'completed').length;
   const cancelledBookingsCount = assignedBookings.filter((b) => b.status === 'cancelled').length;
@@ -935,6 +981,9 @@ export default function ProviderDashboardPage() {
       cancelledBookings: cancelledBookingsCount,
       totalEarnings,
       completedEarnings,
+      dailyEarnings: 0,
+      weeklyEarnings: 0,
+      monthlyEarnings: completedEarnings,
       paidAmount,
       pendingAmount,
       paymentStatus: totalEarnings > 0 && pendingAmount === 0 ? 'paid' : 'pending',
@@ -1200,6 +1249,21 @@ export default function ProviderDashboardPage() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-3 gap-2.5 pt-2 border-t border-slate-100 dark:border-white/10">
+                <div className="rounded-xl bg-slate-50 dark:bg-[#0f1419] px-3 py-2.5 text-center border border-slate-200/80 dark:border-white/10">
+                  <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Today</p>
+                  <p className="text-sm font-black font-mono text-slate-900 dark:text-white mt-0.5">{formatMoney(effectiveRevenue.dailyEarnings)}</p>
+                </div>
+                <div className="rounded-xl bg-slate-50 dark:bg-[#0f1419] px-3 py-2.5 text-center border border-slate-200/80 dark:border-white/10">
+                  <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Last 7 Days</p>
+                  <p className="text-sm font-black font-mono text-slate-900 dark:text-white mt-0.5">{formatMoney(effectiveRevenue.weeklyEarnings)}</p>
+                </div>
+                <div className="rounded-xl bg-slate-50 dark:bg-[#0f1419] px-3 py-2.5 text-center border border-slate-200/80 dark:border-white/10">
+                  <p className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">This Month</p>
+                  <p className="text-sm font-black font-mono text-slate-900 dark:text-white mt-0.5">{formatMoney(effectiveRevenue.monthlyEarnings)}</p>
+                </div>
+              </div>
+
               {effectiveRevenue.payouts && effectiveRevenue.payouts.length > 0 && (
                 <div className="pt-2 border-t border-slate-100 dark:border-white/10">
                   <button
@@ -1277,7 +1341,9 @@ export default function ProviderDashboardPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {filteredAssignedBookings.map((b) => {
                     const cleanCustomerPhone = getCleanPhone(b.customerPhone);
-                    const navQuery = [b.address?.fullAddress, b.address?.city].filter(Boolean).join(' ').trim();
+                    const navQuery = b.addressLocked
+                      ? ''
+                      : [b.address?.fullAddress, b.address?.city].filter(Boolean).join(' ').trim();
                     return (
                     <div key={b._id} className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-md hover:shadow-lg transition space-y-4">
                       
@@ -1320,7 +1386,14 @@ export default function ProviderDashboardPage() {
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-slate-500">Address:</span>
                           <span className="font-medium text-slate-800 text-right max-w-[220px]">
-                            {[b.address?.fullAddress || 'Address on file', b.address?.city].filter(Boolean).join(', ')}
+                            {b.addressLocked
+                              ? [b.address?.area, b.address?.city, b.address?.district]
+                                  .filter((v, idx, arr) => v && arr.findIndex((x) => x?.toLowerCase() === v.toLowerCase()) === idx)
+                                  .join(', ') + ' (Exact address unlocks after accepting)'
+                              : [b.address?.fullAddress || 'Address on file', b.address?.city]
+                                  .filter((v) => Boolean(v))
+                                  .filter((v, idx, arr) => arr.indexOf(v) === idx && !(idx > 0 && String(b.address?.fullAddress || '').toLowerCase().includes(String(v).toLowerCase())))
+                                  .join(', ')}
                           </span>
                         </div>
                         <div className="flex items-center justify-between gap-2">
@@ -1449,23 +1522,35 @@ export default function ProviderDashboardPage() {
                         </div>
                       )}
 
-                      {/* Status Stepper Actions (ONLY if accepted, on-the-way, or in-progress) */}
-                      {['accepted', 'on-the-way', 'in-progress'].includes(b.status) && (
-                        <div className="pt-2 border-t border-slate-100">
-                          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2">
+                      {/* Status Stepper Actions */}
+                      {['accepted', 'on-the-way', 'arrived', 'in-progress', 'rescheduled'].includes(b.status) && (
+                        <div className="pt-2 border-t border-slate-100 dark:border-white/10 space-y-2">
+                          <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                             Update Job Progress:
                           </p>
-                          <div className="grid grid-cols-3 gap-2">
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                             <button
                               onClick={() => updateStatus(b._id, 'on-the-way')}
                               disabled={actionLoadingId === b._id}
                               className={`rounded-xl py-2 text-xs font-bold transition flex items-center justify-center gap-1 ${
                                 b.status === 'on-the-way'
                                   ? 'bg-indigo-600 text-white shadow-md'
-                                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200'
                               }`}
                             >
                               <Navigation className="h-3 w-3" /> On Way
+                            </button>
+
+                            <button
+                              onClick={() => updateStatus(b._id, 'arrived')}
+                              disabled={actionLoadingId === b._id}
+                              className={`rounded-xl py-2 text-xs font-bold transition flex items-center justify-center gap-1 ${
+                                b.status === 'arrived'
+                                  ? 'bg-cyan-600 text-white shadow-md'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200'
+                              }`}
+                            >
+                              <MapPin className="h-3 w-3" /> Arrived
                             </button>
 
                             <button
@@ -1474,10 +1559,10 @@ export default function ProviderDashboardPage() {
                               className={`rounded-xl py-2 text-xs font-bold transition flex items-center justify-center gap-1 ${
                                 b.status === 'in-progress'
                                   ? 'bg-blue-600 text-white shadow-md'
-                                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200'
                               }`}
                             >
-                              <Wrench className="h-3 w-3" /> In Progress
+                              <Wrench className="h-3 w-3" /> Start Work
                             </button>
 
                             <button
@@ -1488,6 +1573,22 @@ export default function ProviderDashboardPage() {
                               <CheckCircle2 className="h-3 w-3" /> Complete
                             </button>
                           </div>
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEstimateModal({ open: true, bookingId: b._id, customerName: b.customerName });
+                              setEstimateForm({ reason: '', material: 0, labour: 0 });
+                            }}
+                            className="w-full rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/30 py-2 text-xs font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100"
+                          >
+                            + Send Revised Estimate (Extra Work / Materials)
+                          </button>
+                          {b.additionalCharge?.amount ? (
+                            <p className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">
+                              Estimate ₹{b.additionalCharge.amount}: <span className="uppercase">{b.additionalCharge.status}</span>
+                            </p>
+                          ) : null}
                         </div>
                       )}
 
@@ -1588,168 +1689,231 @@ export default function ProviderDashboardPage() {
         {activeTab === 'services' && (
           <div className="space-y-8">
             
-            {/* Add Service Card */}
-            <div className="rounded-3xl border border-orange-200 bg-white p-6 sm:p-8 shadow-lg">
-              <div className="flex items-center gap-3 mb-6 border-b border-slate-100 dark:border-white/10 pb-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-orange-500 text-white shadow-md">
-                  <Plus className="h-5 w-5" />
+            {/* Add Service Card (Pro Dark/Light Design + Live Preview) */}
+            <div className="rounded-3xl border border-orange-200 dark:border-orange-500/30 bg-white dark:bg-[#161b22] p-5 sm:p-8 shadow-xl shadow-slate-200/40 dark:shadow-black/40">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-6 border-b border-slate-100 dark:border-white/10 pb-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-amber-500 text-white shadow-lg shadow-orange-500/25">
+                    <Plus className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-lg sm:text-xl font-black text-slate-950 dark:text-white leading-tight">
+                      Add a New Service Offering
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      Add your service with icon, photo, clear description, and transparent upfront pricing.
+                    </p>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <h2 className="text-lg font-extrabold text-slate-950 dark:text-white leading-tight">Add a New Service Offering</h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Apni nayi service add karein with image, description, and upfront pricing.</p>
-                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 dark:border-amber-500/35 bg-amber-50 dark:bg-amber-500/10 px-3 py-1 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                  <ShieldCheck className="h-3.5 w-3.5" /> Goes live after Admin review
+                </span>
               </div>
 
-              <form onSubmit={handleAddCustomService} className="space-y-6">
-                {/* 1. Basic Service Info */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Service Name / Title *</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Bathroom Leak Repair & Tap Fixing"
-                      value={newService.name}
-                      onChange={(e) => setNewService({ ...newService, name: e.target.value })}
-                      className="w-full rounded-2xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Service Category *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      list="provider-category-options"
-                      value={newService.category}
-                      onChange={(e) => setNewService({ ...newService, category: e.target.value })}
-                      placeholder="e.g. Plumbing, Electrician, Carpet Repair"
-                      className="w-full rounded-2xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none font-semibold text-slate-900"
-                    />
-                    <datalist id="provider-category-options">
-                      {CATEGORY_OPTIONS.map((cat) => (
-                        <option key={cat} value={cat} />
-                      ))}
-                    </datalist>
-                  </div>
-                </div>
-
-                {/* 2. PRICING UNITS (Per Hour, Per Visit, Per Day, Per Job) */}
-                <div className="space-y-2 pt-2 border-t border-slate-100">
-                  <div className="flex items-center justify-between">
-                    <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                      Pricing Unit * (Choose how you bill customers)
-                    </label>
-                    <span className="text-[11px] text-slate-400 font-medium">Set your own custom rate</span>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                    {([
-                      { id: 'per_hour', label: 'Per Hour', icon: '⏱️', desc: 'Hourly labor rate' },
-                      { id: 'per_visit', label: 'Per Visit', icon: '🚪', desc: 'Flat per visit' },
-                      { id: 'per_day', label: 'Per Day', icon: '📅', desc: 'Full day rate' },
-                      { id: 'per_job', label: 'Per Job', icon: '🛠️', desc: 'Fixed lump sum' },
-                    ] as const).map((unit) => {
-                      const isSelected = newService.pricingUnit === unit.id;
-                      return (
-                        <button
-                          key={unit.id}
-                          type="button"
-                          onClick={() => setNewService({ ...newService, pricingUnit: unit.id })}
-                          className={`rounded-2xl p-3 text-left border transition relative flex flex-col justify-between ${
-                            isSelected
-                              ? 'border-orange-500 bg-orange-50/70 text-orange-950 dark:bg-orange-500/20 dark:border-orange-400 dark:text-orange-100 shadow-sm ring-2 ring-orange-400/40'
-                              : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#0f1419] text-slate-700 dark:text-slate-200 hover:border-slate-300 hover:bg-slate-50 dark:hover:bg-white/5'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-xl">{unit.icon}</span>
-                            {isSelected && (
-                              <span className="h-2 w-2 rounded-full bg-orange-500" />
-                            )}
-                          </div>
-                          <span className="text-xs font-extrabold">{unit.label}</span>
-                          <span className="text-[10px] text-slate-500 dark:text-slate-300 mt-0.5">{unit.desc}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 3. DYNAMIC PRICING FIELDS */}
-                {newService.pricingUnit === 'per_hour' ? (
-                  <div className="rounded-2xl border border-orange-200/80 dark:border-orange-500/30 bg-orange-50/40 dark:bg-orange-500/10 p-4 sm:p-5 space-y-4">
+              <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+                <form onSubmit={handleAddCustomService} className="space-y-6 min-w-0">
+                  {/* STEP 1: Service Basics & Icon */}
+                  <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-[#0f1419] p-4 sm:p-5 space-y-4">
                     <div className="flex items-center gap-2">
-                      <Timer className="h-4 w-4 text-orange-600 dark:text-orange-400" />
-                      <h4 className="text-xs font-black uppercase tracking-wider text-orange-900 dark:text-orange-300">
-                        Hourly Rate Configuration
-                      </h4>
+                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-orange-500 text-[11px] font-black text-white">1</span>
+                      <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                        Service Details
+                      </h3>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                      {/* Hourly Rate */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Hourly Rate (₹) *
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                          Service Name / Title <span className="text-rose-500">*</span>
                         </label>
-                        <div className="relative">
+                        <input
+                          type="text"
+                          required
+                          placeholder="e.g. Bathroom Leak Repair & Tap Fixing"
+                          value={newService.name}
+                          onChange={(e) => setNewService({ ...newService, name: e.target.value })}
+                          className="w-full rounded-2xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] px-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-orange-500 focus:outline-none"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                          Service Category <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          list="provider-category-options"
+                          value={newService.category}
+                          onChange={(e) => setNewService({ ...newService, category: e.target.value })}
+                          placeholder="e.g. Plumbing, Electrical works"
+                          className="w-full rounded-2xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] px-4 py-2.5 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-orange-500 focus:outline-none"
+                        />
+                        <datalist id="provider-category-options">
+                          {CATEGORY_OPTIONS.map((cat) => (
+                            <option key={cat} value={cat} />
+                          ))}
+                        </datalist>
+                      </div>
+                    </div>
+
+                    {/* Quick Category Chips */}
+                    <div className="flex flex-wrap gap-1.5">
+                      {CATEGORY_OPTIONS.slice(0, 8).map((cat) => {
+                        const activeCat = newService.category.toLowerCase() === cat.toLowerCase();
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => setNewService({ ...newService, category: cat })}
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-bold border transition ${
+                              activeCat
+                                ? 'border-orange-500 bg-orange-500 text-white'
+                                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] text-slate-600 dark:text-slate-300 hover:border-orange-400'
+                            }`}
+                          >
+                            {cat}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Icon Picker */}
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                        Choose Service Icon
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        {['🔧', '⚡', '🧹', '❄️', '🔨', '🎨', '🛡️', '🌿', '💇', '🚚', '💧', '📺', '🔐', '💻', '📡', '🔥'].map((ic) => (
+                          <button
+                            key={ic}
+                            type="button"
+                            onClick={() => setNewService({ ...newService, icon: ic })}
+                            className={`h-9 w-9 rounded-xl border text-lg flex items-center justify-center transition ${
+                              newService.icon === ic
+                                ? 'border-orange-500 bg-orange-100 dark:bg-orange-500/25 ring-2 ring-orange-500/30 scale-105'
+                                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] hover:border-orange-400'
+                            }`}
+                            aria-label={`Select icon ${ic}`}
+                          >
+                            {ic}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* STEP 2: Pricing Unit & Rates */}
+                  <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-[#0f1419] p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-orange-500 text-[11px] font-black text-white">2</span>
+                        <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                          Pricing Unit &amp; Rates
+                        </h3>
+                      </div>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">Upfront &amp; transparent billing</span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {([
+                        { id: 'per_visit', label: 'Per Visit', icon: '🚪', desc: 'Flat visit fee' },
+                        { id: 'per_hour', label: 'Per Hour', icon: '⏱️', desc: 'Hourly labour' },
+                        { id: 'per_day', label: 'Per Day', icon: '📅', desc: 'Full day rate' },
+                        { id: 'per_job', label: 'Per Job', icon: '🛠️', desc: 'Fixed lump sum' },
+                      ] as const).map((unit) => {
+                        const isSelected = newService.pricingUnit === unit.id;
+                        return (
+                          <button
+                            key={unit.id}
+                            type="button"
+                            onClick={() => setNewService({ ...newService, pricingUnit: unit.id })}
+                            className={`rounded-2xl p-3 text-left border transition flex flex-col justify-between ${
+                              isSelected
+                                ? 'border-orange-500 bg-orange-50 dark:bg-orange-500/20 text-orange-950 dark:text-orange-100 ring-2 ring-orange-500/30'
+                                : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] text-slate-700 dark:text-slate-200 hover:border-orange-400'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="text-xl">{unit.icon}</span>
+                              {isSelected && <span className="h-2.5 w-2.5 rounded-full bg-orange-500" />}
+                            </div>
+                            <span className="text-xs font-extrabold">{unit.label}</span>
+                            <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{unit.desc}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {newService.pricingUnit === 'per_hour' ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Hourly Rate (₹) *</label>
+                          <div className="relative">
+                            <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 h-4 w-4" />
+                            <input
+                              type="number"
+                              required
+                              min={50}
+                              placeholder="e.g. 300"
+                              value={newService.hourlyRate || ''}
+                              onChange={(e) => setNewService({ ...newService, hourlyRate: Number(e.target.value) })}
+                              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] text-sm font-bold text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Minimum Duration *</label>
+                          <select
+                            value={newService.minDurationHours}
+                            onChange={(e) => setNewService({ ...newService, minDurationHours: Number(e.target.value) })}
+                            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] px-3.5 py-2.5 text-sm font-semibold text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
+                          >
+                            <option value={1}>1 hour</option>
+                            <option value={2}>2 hours</option>
+                            <option value={3}>3 hours</option>
+                            <option value={4}>4 hours</option>
+                            <option value={6}>6 hours</option>
+                            <option value={8}>8 hours (Full shift)</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Extra Time Step *</label>
+                          <select
+                            value={newService.additionalTimeBilling}
+                            onChange={(e) => setNewService({ ...newService, additionalTimeBilling: e.target.value as AdditionalTimeBilling })}
+                            className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] px-3.5 py-2.5 text-sm font-semibold text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
+                          >
+                            <option value="30 minutes">Every 30 minutes</option>
+                            <option value="1 hour">Every 1 hour</option>
+                          </select>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="pt-1">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          Base Service Price (₹) *
+                        </label>
+                        <div className="relative max-w-xs">
                           <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 h-4 w-4" />
                           <input
                             type="number"
                             required
                             min={50}
-                            placeholder="300"
-                            value={newService.hourlyRate || ''}
-                            onChange={(e) => setNewService({ ...newService, hourlyRate: Number(e.target.value) })}
-                            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:border-orange-500 focus:outline-none font-bold text-slate-900"
+                            placeholder="e.g. 499"
+                            value={newService.basePrice || ''}
+                            onChange={(e) => setNewService({ ...newService, basePrice: Number(e.target.value) })}
+                            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] text-sm font-bold text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
                           />
                         </div>
-                        <span className="text-[10px] text-slate-500">e.g. ₹300 per hour</span>
                       </div>
+                    )}
 
-                      {/* Minimum Booking Duration */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-slate-200 dark:border-white/10">
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Minimum Booking Duration *
-                        </label>
-                        <select
-                          value={newService.minDurationHours}
-                          onChange={(e) => setNewService({ ...newService, minDurationHours: Number(e.target.value) })}
-                          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-orange-500 focus:outline-none"
-                        >
-                          <option value={1}>1 hour</option>
-                          <option value={2}>2 hours (Recommended)</option>
-                          <option value={3}>3 hours</option>
-                          <option value={4}>4 hours</option>
-                          <option value={6}>6 hours</option>
-                          <option value={8}>8 hours (Full shift)</option>
-                        </select>
-                        <span className="text-[10px] text-slate-500">Minimum time billed to customer</span>
-                      </div>
-
-                      {/* Additional Time Billing */}
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Additional Time Billing *
-                        </label>
-                        <select
-                          value={newService.additionalTimeBilling}
-                          onChange={(e) => setNewService({ ...newService, additionalTimeBilling: e.target.value as AdditionalTimeBilling })}
-                          className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-orange-500 focus:outline-none"
-                        >
-                          <option value="30 minutes">Every 30 minutes</option>
-                          <option value="1 hour">Every 1 hour</option>
-                        </select>
-                        <span className="text-[10px] text-slate-500">Billing step for extra time</span>
-                      </div>
-                    </div>
-
-                    {/* Optional Surcharges for Hourly */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2 border-t border-orange-200/50">
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                           Optional Visiting Charges (₹)
                         </label>
                         <div className="relative">
@@ -1760,14 +1924,13 @@ export default function ProviderDashboardPage() {
                             placeholder="0 (Free visit)"
                             value={newService.visitingCharges || ''}
                             onChange={(e) => setNewService({ ...newService, visitingCharges: Number(e.target.value) })}
-                            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:border-orange-500 focus:outline-none"
+                            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
                           />
                         </div>
-                        <span className="text-[10px] text-slate-500">Inspection/doorstep visit fee (optional)</span>
                       </div>
 
                       <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
+                        <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                           Optional Material Charges (₹)
                         </label>
                         <div className="relative">
@@ -1775,228 +1938,228 @@ export default function ProviderDashboardPage() {
                           <input
                             type="number"
                             min={0}
-                            placeholder="0 (Parts/materials as actuals)"
+                            placeholder="0 (As actuals)"
                             value={newService.materialCharges || ''}
                             onChange={(e) => setNewService({ ...newService, materialCharges: Number(e.target.value) })}
-                            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:border-orange-500 focus:outline-none"
+                            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] text-sm text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
                           />
                         </div>
-                        <span className="text-[10px] text-slate-500">Initial basic consumable/spare cost</span>
                       </div>
                     </div>
-                  </div>
-                ) : (
-                  /* Fixed / Flat rate configuration (Per Visit, Per Day, Per Job) */
-                  <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-4">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Base Service Price (₹) *
-                        </label>
-                        <div className="relative">
-                          <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 h-4 w-4" />
-                          <input
-                            type="number"
-                            required
-                            min={50}
-                            placeholder="499"
-                            value={newService.basePrice || ''}
-                            onChange={(e) => setNewService({ ...newService, basePrice: Number(e.target.value) })}
-                            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:border-orange-500 focus:outline-none font-bold text-slate-900"
-                          />
-                        </div>
-                        <span className="text-[10px] text-slate-500">Flat price for this {newService.pricingUnit.replace('per_', '')}</span>
-                      </div>
 
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Optional Visiting Charges (₹)
-                        </label>
-                        <div className="relative">
-                          <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 h-4 w-4" />
-                          <input
-                            type="number"
-                            min={0}
-                            placeholder="0"
-                            value={newService.visitingCharges || ''}
-                            onChange={(e) => setNewService({ ...newService, visitingCharges: Number(e.target.value) })}
-                            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:border-orange-500 focus:outline-none"
-                          />
-                        </div>
-                        <span className="text-[10px] text-slate-500">Inspection fee (if applicable)</span>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-bold text-slate-700 mb-1">
-                          Optional Material Charges (₹)
-                        </label>
-                        <div className="relative">
-                          <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 h-4 w-4" />
-                          <input
-                            type="number"
-                            min={0}
-                            placeholder="0"
-                            value={newService.materialCharges || ''}
-                            onChange={(e) => setNewService({ ...newService, materialCharges: Number(e.target.value) })}
-                            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 bg-white text-sm focus:border-orange-500 focus:outline-none"
-                          />
-                        </div>
-                        <span className="text-[10px] text-slate-500">Base materials estimate</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                {/* 4. AUTOMATED LABOUR COST & ESTIMATED TOTAL BREAKDOWN CARD */}
-                <div className="rounded-2xl border-2 border-emerald-300 dark:border-emerald-500/40 bg-gradient-to-r from-emerald-50 via-teal-50 to-white dark:from-emerald-500/15 dark:via-teal-500/10 dark:to-[#161b22] p-4 sm:p-5 shadow-sm">
-                  <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
-                    <div className="flex items-center gap-2">
-                      <div className="h-7 w-7 shrink-0 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-sm">
-                        <Calculator className="h-4 w-4" />
-                      </div>
-                      <div>
-                        <h4 className="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
-                          Automatic Price Calculation
-                        </h4>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-300">Calculated automatically for transparent customer billing</p>
-                      </div>
-                    </div>
-                    {newService.pricingUnit === 'per_hour' && (
-                      <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-200 bg-emerald-100/80 dark:bg-emerald-500/20 px-2.5 py-1 rounded-full border border-emerald-300 dark:border-emerald-500/35">
-                        Formula: ₹{newService.hourlyRate || 0}/hr × {newService.minDurationHours} hrs
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center sm:text-left">
-                    <div className="rounded-xl bg-white p-3 border border-emerald-100 shadow-xs">
-                      <span className="text-[10px] font-bold text-slate-400 block uppercase">
-                        {newService.pricingUnit === 'per_hour' ? 'Labour Total' : 'Base Service'}
-                      </span>
-                      <span className="text-base font-black text-slate-900 font-mono">
-                        ₹{calculatedLabourCost}
-                      </span>
-                      {newService.pricingUnit === 'per_hour' && (
-                        <span className="text-[10px] text-emerald-700 block">
-                          ₹{newService.hourlyRate} × {newService.minDurationHours}h
+                    {/* Auto Price Calculation Breakdown */}
+                    <div className="rounded-2xl border border-emerald-300 dark:border-emerald-500/35 bg-emerald-50/70 dark:bg-emerald-500/10 p-4 space-y-3">
+                      <div className="flex items-center justify-between flex-wrap gap-2">
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-900 dark:text-emerald-300">
+                          <Calculator className="h-3.5 w-3.5" /> Automatic Price Breakdown
                         </span>
-                      )}
-                    </div>
-
-                    <div className="rounded-xl bg-white p-3 border border-emerald-100 shadow-xs">
-                      <span className="text-[10px] font-bold text-slate-400 block uppercase">Visiting Fee</span>
-                      <span className="text-base font-black text-slate-900 font-mono">
-                        +₹{Number(newService.visitingCharges) || 0}
-                      </span>
-                      <span className="text-[10px] text-slate-400 block">
-                        {(Number(newService.visitingCharges) || 0) === 0 ? 'Free' : 'Applicable'}
-                      </span>
-                    </div>
-
-                    <div className="rounded-xl bg-white p-3 border border-emerald-100 shadow-xs">
-                      <span className="text-[10px] font-bold text-slate-400 block uppercase">Material Fee</span>
-                      <span className="text-base font-black text-slate-900 font-mono">
-                        +₹{Number(newService.materialCharges) || 0}
-                      </span>
-                      <span className="text-[10px] text-slate-400 block">
-                        {(Number(newService.materialCharges) || 0) === 0 ? 'None' : 'Included'}
-                      </span>
-                    </div>
-
-                    <div className="rounded-xl bg-emerald-600 text-white p-3 shadow-md">
-                      <span className="text-[10px] font-bold text-emerald-200 block uppercase tracking-wider">
-                        Customer Total
-                      </span>
-                      <span className="text-lg font-black text-white font-mono">
-                        ₹{calculatedTotalEstimatedPrice}
-                      </span>
-                      <span className="text-[10px] text-emerald-100 block">
-                        {newService.pricingUnit === 'per_hour' ? `for ${newService.minDurationHours}h minimum` : `per ${newService.pricingUnit.replace('per_', '')}`}
-                      </span>
+                        {newService.pricingUnit === 'per_hour' && (
+                          <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-200 font-mono">
+                            ₹{newService.hourlyRate || 0}/hr × {newService.minDurationHours}h
+                          </span>
+                        )}
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div className="rounded-xl bg-white dark:bg-[#161b22] p-2.5 border border-emerald-200/80 dark:border-white/10">
+                          <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase block">
+                            {newService.pricingUnit === 'per_hour' ? 'Labour' : 'Base'}
+                          </span>
+                          <span className="text-sm font-black font-mono text-slate-900 dark:text-white">₹{calculatedLabourCost}</span>
+                        </div>
+                        <div className="rounded-xl bg-white dark:bg-[#161b22] p-2.5 border border-emerald-200/80 dark:border-white/10">
+                          <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase block">Visiting</span>
+                          <span className="text-sm font-black font-mono text-slate-900 dark:text-white">+₹{Number(newService.visitingCharges) || 0}</span>
+                        </div>
+                        <div className="rounded-xl bg-white dark:bg-[#161b22] p-2.5 border border-emerald-200/80 dark:border-white/10">
+                          <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase block">Material</span>
+                          <span className="text-sm font-black font-mono text-slate-900 dark:text-white">+₹{Number(newService.materialCharges) || 0}</span>
+                        </div>
+                        <div className="rounded-xl bg-emerald-600 p-2.5 text-white shadow-sm">
+                          <span className="text-[10px] font-bold text-emerald-100 uppercase block">Customer Total</span>
+                          <span className="text-base font-black font-mono">₹{calculatedTotalEstimatedPrice}</span>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                {/* 5. Image & Description Fields */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Service Image (Device se photo upload karein ya URL daalein)
-                    </label>
-                    <div className="flex flex-col sm:flex-row items-center gap-3">
-                      <div className="relative h-16 w-24 rounded-2xl overflow-hidden border border-slate-300 bg-slate-100 shrink-0">
-                        <img
-                          src={newService.image || 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80'}
-                          alt="Service Preview"
-                          className="h-full w-full object-cover"
-                          onError={(e) => {
-                            (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80';
-                          }}
-                        />
+                  {/* STEP 3: Photo & Description */}
+                  <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-[#0f1419] p-4 sm:p-5 space-y-4">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-orange-500 text-[11px] font-black text-white">3</span>
+                      <h3 className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                        Service Photo &amp; Description
+                      </h3>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3.5">
+                      <div className="relative h-24 w-full sm:w-32 rounded-2xl overflow-hidden border border-dashed border-slate-300 dark:border-white/20 bg-white dark:bg-[#161b22] shrink-0 flex items-center justify-center">
+                        {newService.image ? (
+                          <img
+                            src={newService.image}
+                            alt="Service Preview"
+                            className="h-full w-full object-cover"
+                            onError={() => setNewService((p) => ({ ...p, image: '' }))}
+                          />
+                        ) : (
+                          <span className="text-3xl">{newService.icon || '🔧'}</span>
+                        )}
                       </div>
-                      <div className="flex-1 w-full space-y-2">
-                        <div className="flex items-center gap-2">
-                          <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-orange-300 bg-orange-50 px-3.5 py-2 text-xs font-bold text-orange-700 hover:bg-orange-100 transition shadow-sm">
+                      <div className="flex-1 space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-orange-300 dark:border-orange-500/40 bg-orange-50 dark:bg-orange-500/15 px-3.5 py-2 text-xs font-bold text-orange-700 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-500/25 transition">
                             <Upload className="h-3.5 w-3.5" />
-                            <span>Choose Photo from Device</span>
+                            <span>{newService.image ? 'Change Photo' : 'Upload Photo'}</span>
                             <input
                               type="file"
-                              accept="image/*"
+                              accept="image/jpeg,image/png,image/webp,image/gif"
                               className="hidden"
                               onChange={handleServiceImageUpload}
                             />
                           </label>
-                          <span className="text-xs text-slate-400 font-semibold">or paste URL:</span>
+                          {newService.image && (
+                            <button
+                              type="button"
+                              onClick={() => setNewService({ ...newService, image: '' })}
+                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200 dark:border-rose-500/35 bg-rose-50 dark:bg-rose-500/10 px-3 py-2 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" /> Remove
+                            </button>
+                          )}
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">JPG/PNG/WebP · Max 5MB</span>
                         </div>
                         <input
                           type="url"
-                          placeholder="https://images.unsplash.com/..."
+                          placeholder="Or paste direct image URL (optional)"
                           value={newService.image}
                           onChange={(e) => setNewService({ ...newService, image: e.target.value })}
-                          className="w-full rounded-2xl border border-slate-300 px-4 py-2 text-xs focus:border-orange-500 focus:outline-none"
+                          className="w-full rounded-xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] px-3.5 py-2 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-orange-500 focus:outline-none"
                         />
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                          Short Description <span className="text-rose-500">*</span>
+                        </label>
+                        <span className="text-[10px] text-slate-400">{newService.description.length}/220</span>
+                      </div>
+                      <textarea
+                        rows={2}
+                        required
+                        maxLength={220}
+                        placeholder="e.g. Complete leak detection, washer replacement, and pressure valve check at your doorstep."
+                        value={newService.description}
+                        onChange={(e) => setNewService({ ...newService, description: e.target.value })}
+                        className="w-full rounded-2xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] px-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-orange-500 focus:outline-none resize-none"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                        What&apos;s Included (comma separated)
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="e.g. Leak fixing, Tap replacement, 30-day warranty"
+                        value={newService.details}
+                        onChange={(e) => setNewService({ ...newService, details: e.target.value })}
+                        className="w-full rounded-2xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] px-4 py-2.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-orange-500 focus:outline-none"
+                      />
+                      <div className="flex flex-wrap gap-1.5">
+                        {['Diagnosis included', 'Doorstep service', '30-day warranty', 'Genuine spare parts', 'Same-day visit'].map((chip) => (
+                          <button
+                            key={chip}
+                            type="button"
+                            onClick={() => {
+                              const parts = newService.details.split(',').map((s) => s.trim()).filter(Boolean);
+                              if (!parts.some((p) => p.toLowerCase() === chip.toLowerCase())) {
+                                setNewService({ ...newService, details: [...parts, chip].join(', ') });
+                              }
+                            }}
+                            className="rounded-full border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] px-2.5 py-1 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:border-orange-400 hover:text-orange-600 dark:hover:text-orange-300 transition"
+                          >
+                            + {chip}
+                          </button>
+                        ))}
                       </div>
                     </div>
                   </div>
 
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Short Description *</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="e.g. Complete leak detection, washer replacement, and pressure valve check."
-                      value={newService.description}
-                      onChange={(e) => setNewService({ ...newService, description: e.target.value })}
-                      className="w-full rounded-2xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
-                    />
+                  {/* Submit Footer */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      This service is submitted to Admin with full pricing details for verification.
+                    </p>
+                    <button
+                      type="submit"
+                      disabled={addingService}
+                      className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 px-7 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-orange-500/25 hover:opacity-95 active:scale-[0.99] transition disabled:opacity-50"
+                    >
+                      <Plus className="h-4 w-4" />
+                      <span>{addingService ? 'Submitting...' : 'Submit Service Offering'}</span>
+                    </button>
                   </div>
+                </form>
 
-                  <div className="sm:col-span-2">
-                    <label className="block text-xs font-bold text-slate-700 mb-1">What&apos;s Included (comma separated)</label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Leak fixing, Tap replacement, 30-day warranty"
-                      value={newService.details}
-                      onChange={(e) => setNewService({ ...newService, details: e.target.value })}
-                      className="w-full rounded-2xl border border-slate-300 px-4 py-2.5 text-sm focus:border-orange-500 focus:outline-none"
-                    />
+                {/* LIVE CUSTOMER CARD PREVIEW */}
+                <aside className="xl:sticky xl:top-24 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-[#0f1419] p-4 space-y-3">
+                  <p className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Live Customer Card Preview
+                  </p>
+                  <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#161b22] shadow-md">
+                    <div className="relative h-36 w-full bg-gradient-to-br from-blue-600/15 via-slate-100 to-orange-500/15 dark:from-blue-500/20 dark:via-[#161b22] dark:to-orange-500/20 flex items-center justify-center overflow-hidden">
+                      {newService.image ? (
+                        <img src={newService.image} alt="Preview" className="h-full w-full object-cover" />
+                      ) : (
+                        <span className="text-5xl">{newService.icon || '🔧'}</span>
+                      )}
+                      {newService.category && (
+                        <span className="absolute top-2.5 left-2.5 rounded-full bg-slate-950/80 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">
+                          {newService.category}
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-4 space-y-2.5">
+                      <h4 className="text-sm font-black text-slate-900 dark:text-white leading-snug">
+                        {newService.name.trim() || 'Your Service Name'}
+                      </h4>
+                      {provider?.name && (
+                        <p className="inline-flex items-center gap-1 rounded-full bg-orange-50 dark:bg-orange-500/15 px-2 py-0.5 text-[10px] font-bold text-orange-700 dark:text-orange-300 border border-orange-200 dark:border-orange-500/30">
+                          ★ Specialist: {provider.name}
+                        </p>
+                      )}
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2">
+                        {newService.description.trim() || 'Your short service description will appear here for customers.'}
+                      </p>
+                      {newService.details.trim() && (
+                        <div className="flex flex-wrap gap-1">
+                          {newService.details.split(',').map((d) => d.trim()).filter(Boolean).slice(0, 3).map((d) => (
+                            <span key={d} className="rounded-md bg-slate-100 dark:bg-white/10 px-2 py-0.5 text-[10px] font-medium text-slate-700 dark:text-slate-300">
+                              ✓ {d}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div className="flex items-end justify-between pt-2.5 border-t border-slate-100 dark:border-white/10">
+                        <div>
+                          <p className="text-base font-black font-mono text-slate-900 dark:text-white">
+                            ₹{calculatedTotalEstimatedPrice}
+                          </p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                            {newService.pricingUnit === 'per_hour'
+                              ? `for ${newService.minDurationHours}h min`
+                              : `per ${newService.pricingUnit.replace('per_', '')}`}
+                          </p>
+                        </div>
+                        <span className="rounded-xl bg-blue-600 px-3 py-1.5 text-[11px] font-bold text-white">
+                          Book Now
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                </div>
-
-                <div className="pt-4 flex items-center justify-between border-t border-slate-100 flex-wrap gap-3">
-                  <div className="text-xs text-slate-500">
-                    💡 This service will be sent to Admin with complete pricing details for verification.
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={addingService}
-                    className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 px-7 py-3 text-sm font-bold text-white shadow-md hover:opacity-95 transition disabled:opacity-50"
-                  >
-                    <Plus className="h-4 w-4" />
-                    <span>{addingService ? 'Submitting to Admin...' : 'Submit Service Offering'}</span>
-                  </button>
-                </div>
-              </form>
+                </aside>
+              </div>
             </div>
 
             {/* ==================== 1. STANDARD CATALOG SERVICES ==================== */}
@@ -2328,13 +2491,54 @@ export default function ProviderDashboardPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Service Coverage Area</label>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Service Coverage Area</label>
                 <input
                   type="text"
                   value={editForm.serviceArea}
                   onChange={(e) => setEditForm({ ...editForm, serviceArea: e.target.value })}
                   className="w-full rounded-2xl border border-slate-300 px-4 py-2.5 text-sm focus:border-blue-600 focus:outline-none"
                 />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
+                  Available Time Slots (Shown in Real-Time to Customers)
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {[
+                    '09:00 AM - 11:00 AM',
+                    '11:00 AM - 01:00 PM',
+                    '02:00 PM - 04:00 PM',
+                    '04:00 PM - 06:00 PM',
+                    '06:00 PM - 08:00 PM'
+                  ].map((slot) => {
+                    const checked = editForm.timeSlots.includes(slot);
+                    return (
+                      <label
+                        key={slot}
+                        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold cursor-pointer transition ${
+                          checked
+                            ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
+                            : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            setEditForm((prev) => ({
+                              ...prev,
+                              timeSlots: prev.timeSlots.includes(slot)
+                                ? prev.timeSlots.filter((s) => s !== slot)
+                                : [...prev.timeSlots, slot],
+                            }));
+                          }}
+                        />
+                        <span>{slot}</span>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="sm:col-span-2">
@@ -2663,6 +2867,108 @@ export default function ProviderDashboardPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Revised Estimate (Additional Charge) Modal */}
+      {estimateModal.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-black text-slate-900 dark:text-white">Send Revised Estimate</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">For {estimateModal.customerName} — requires customer approval before applying.</p>
+              </div>
+              <button type="button" onClick={() => setEstimateModal({ open: false, bookingId: '', customerName: '' })}>
+                <X className="h-4 w-4 text-slate-500" />
+              </button>
+            </div>
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Reason for Extra Charge *</label>
+                <input
+                  type="text"
+                  value={estimateForm.reason}
+                  onChange={(e) => setEstimateForm({ ...estimateForm, reason: e.target.value })}
+                  placeholder="e.g. Copper pipe replacement + extra labour"
+                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-slate-900 dark:text-slate-100"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Material Cost (₹)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={estimateForm.material}
+                    onChange={(e) => setEstimateForm({ ...estimateForm, material: Math.max(0, Number(e.target.value) || 0) })}
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-slate-900 dark:text-slate-100 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Extra Labour (₹)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={estimateForm.labour}
+                    onChange={(e) => setEstimateForm({ ...estimateForm, labour: Math.max(0, Number(e.target.value) || 0) })}
+                    className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-slate-900 dark:text-slate-100 font-mono"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-between rounded-xl bg-amber-50 dark:bg-amber-950/40 px-3 py-2 font-bold text-amber-900 dark:text-amber-200">
+                <span>Total Additional Estimate</span>
+                <span className="font-mono">₹{estimateForm.material + estimateForm.labour}</span>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setEstimateModal({ open: false, bookingId: '', customerName: '' })}
+                className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 py-2.5 text-xs font-bold text-slate-700 dark:text-slate-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={sendingEstimate || !estimateForm.reason.trim() || (estimateForm.material + estimateForm.labour) <= 0}
+                onClick={async () => {
+                  const total = estimateForm.material + estimateForm.labour;
+                  setSendingEstimate(true);
+                  try {
+                    const res = await fetch(`${API_URL}/bookings/${estimateModal.bookingId}/additional-charge`, {
+                      method: 'POST',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${localStorage.getItem('token')}`,
+                      },
+                      body: JSON.stringify({
+                        reason: estimateForm.reason.trim(),
+                        material: estimateForm.material,
+                        labour: estimateForm.labour,
+                        amount: total,
+                      }),
+                    });
+                    const data = await res.json();
+                    if (data.success) {
+                      toast.success('Revised estimate sent to customer for approval!');
+                      setEstimateModal({ open: false, bookingId: '', customerName: '' });
+                      void fetchProviderData(true);
+                    } else {
+                      toast.error(data.message || 'Could not send estimate');
+                    }
+                  } catch {
+                    toast.error('Network error sending estimate');
+                  } finally {
+                    setSendingEstimate(false);
+                  }
+                }}
+                className="flex-1 rounded-xl bg-amber-600 hover:bg-amber-700 py-2.5 text-xs font-extrabold text-white disabled:opacity-50"
+              >
+                {sendingEstimate ? 'Sending...' : 'Send for Approval'}
+              </button>
+            </div>
           </div>
         </div>
       )}

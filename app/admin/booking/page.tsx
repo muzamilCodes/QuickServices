@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { 
   ArrowRight, 
   CalendarDays, 
@@ -14,10 +15,7 @@ import {
   Trash2,
   Calendar,
   UserCheck,
-  AlertTriangle,
-  RefreshCw,
-  Clock,
-  ShieldAlert
+  Clock
 } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import { servicesById } from "@/lib/services";
@@ -35,9 +33,19 @@ interface Booking {
   preferredTime?: string;
   amount?: number;
   address?: {
+    district?: string;
+    area?: string;
+    houseNumber?: string;
+    streetAddress?: string;
+    landmark?: string;
     fullAddress?: string;
     city?: string;
     pincode?: string;
+  };
+  additionalCharge?: {
+    amount?: number;
+    status?: string;
+    reason?: string;
   };
   user?: {
     _id: string;
@@ -161,7 +169,7 @@ export default function AdminBookingsPage() {
       } else {
         setMessage(data.message || "Update failed");
       }
-    } catch (error) {
+    } catch {
       setMessage("Update failed. Check backend.");
     } finally {
       setUpdatingId("");
@@ -240,7 +248,7 @@ export default function AdminBookingsPage() {
       } else {
         setMessage(data.message || "Delete failed");
       }
-    } catch (error) {
+    } catch {
       setMessage("Delete failed. Check backend.");
     } finally {
       setUpdatingId("");
@@ -251,8 +259,11 @@ export default function AdminBookingsPage() {
     pending: "bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800",
     accepted: "bg-blue-100 dark:bg-blue-950/50 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-800",
     "on-the-way": "bg-indigo-100 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
+    arrived: "bg-cyan-100 dark:bg-cyan-950/50 text-cyan-800 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800",
     "in-progress": "bg-violet-100 dark:bg-violet-950/50 text-violet-800 dark:text-violet-300 border-violet-200 dark:border-violet-800",
     completed: "bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
+    rescheduled: "bg-sky-100 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800",
+    rejected: "bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800",
     cancelled: "bg-rose-100 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800",
   } as Record<string, string>;
 
@@ -270,7 +281,7 @@ export default function AdminBookingsPage() {
     <div className="min-h-screen px-4 py-8 sm:px-6 lg:px-8 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white transition-colors">
       <div className="mx-auto max-w-7xl">
         {/* Header */}
-        <div className="mb-8 flex items-center justify-between">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <button 
               onClick={() => router.push('/admin')}
@@ -280,12 +291,26 @@ export default function AdminBookingsPage() {
             </button>
             <div>
               <h1 className="text-2xl sm:text-3xl font-black text-slate-950 dark:text-white">
-                Bookings Management & Dispatch
+                Bookings Management &amp; Dispatch
               </h1>
               <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
                 Monitor customer requests, verify provider availability, and manage reassignments
               </p>
             </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/admin/complaints"
+              className="rounded-2xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition"
+            >
+              Complaints &amp; Disputes
+            </Link>
+            <Link
+              href="/admin/providers"
+              className="rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 px-4 py-2.5 text-xs font-bold text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition"
+            >
+              Providers &amp; Payouts
+            </Link>
           </div>
         </div>
 
@@ -321,11 +346,14 @@ export default function AdminBookingsPage() {
                 className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 pl-10 pr-8 py-3 text-xs sm:text-sm text-slate-800 dark:text-slate-200 shadow-sm focus:border-blue-500 outline-none cursor-pointer"
               >
                 <option value="all">All Statuses</option>
-                <option value="pending">Pending</option>
+                <option value="pending">Requested</option>
                 <option value="accepted">Accepted</option>
                 <option value="on-the-way">On The Way</option>
+                <option value="arrived">Arrived</option>
                 <option value="in-progress">In Progress</option>
                 <option value="completed">Completed</option>
+                <option value="rescheduled">Rescheduled</option>
+                <option value="rejected">Rejected</option>
                 <option value="cancelled">Cancelled</option>
               </select>
             </div>
@@ -389,10 +417,25 @@ export default function AdminBookingsPage() {
                                 <span className="font-mono">{booking.customerPhone}</span>
                               </p>
                             )}
-                            <p className="flex items-center gap-1.5 sm:col-span-2 truncate">
-                              <MapPin className="h-3.5 w-3.5 text-red-500 shrink-0" />
-                              <span className="truncate">{booking.address?.fullAddress || "No address provided"}, {booking.address?.city}</span>
+                            <p className="flex items-start gap-1.5 sm:col-span-2">
+                              <MapPin className="h-3.5 w-3.5 text-red-500 shrink-0 mt-0.5" />
+                              <span className="break-words">
+                                {[
+                                  booking.address?.houseNumber,
+                                  booking.address?.streetAddress || booking.address?.fullAddress,
+                                  booking.address?.area,
+                                  booking.address?.landmark ? `Near: ${booking.address.landmark}` : '',
+                                  booking.address?.city,
+                                  booking.address?.district,
+                                  booking.address?.pincode,
+                                ].filter(Boolean).join(', ') || "No address provided"}
+                              </span>
                             </p>
+                            {booking.additionalCharge?.amount ? (
+                              <p className="sm:col-span-2 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                                Revised Estimate: ₹{booking.additionalCharge.amount} ({booking.additionalCharge.status || 'pending'}) — {booking.additionalCharge.reason}
+                              </p>
+                            ) : null}
                             <p className="flex items-center gap-1.5">
                               <CalendarDays className="h-3.5 w-3.5 text-amber-500 shrink-0" />
                               <span>Date: {booking.preferredDate ? new Date(booking.preferredDate).toLocaleDateString() : new Date(booking.createdAt).toLocaleDateString()}</span>
@@ -442,11 +485,14 @@ export default function AdminBookingsPage() {
                             onChange={(e) => updateStatus(booking._id, e.target.value)}
                             className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-200 outline-none focus:border-blue-500 disabled:opacity-60 disabled:cursor-not-allowed"
                           >
-                            <option value="pending">Pending</option>
+                            <option value="pending">Requested</option>
                             <option value="accepted">Accepted</option>
                             <option value="on-the-way">On The Way</option>
+                            <option value="arrived">Arrived</option>
                             <option value="in-progress">In Progress</option>
                             <option value="completed">Completed</option>
+                            <option value="rescheduled">Rescheduled</option>
+                            <option value="rejected">Rejected</option>
                             <option value="cancelled">Cancelled</option>
                           </select>
                           {['completed', 'cancelled'].includes(booking.status) && (

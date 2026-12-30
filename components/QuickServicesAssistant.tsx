@@ -1,9 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
+  Check,
+  Copy,
   Download,
   ExternalLink,
   Mic,
@@ -12,41 +14,29 @@ import {
   RotateCcw,
   Send,
   Sparkles,
+  Tag,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { allServices, Service } from '@/lib/services';
-
-const MIN_PRICE = Math.min(...allServices.map((s) => s.numericPrice));
-const PHONE_TEL = '+919682645127';
-const WHATSAPP_URL =
-  'https://wa.me/919682645127?text=' +
-  encodeURIComponent('Hi QuickServices, I need help booking a home service.');
-
-const SERVICE_KEYWORDS: Record<string, string[]> = {
-  plumber: ['plumber', 'plumbing', 'pipe', 'leak', 'tap', 'drain', 'nal', 'paani', 'tank', 'bathroom', 'sink', 'toilet', 'water'],
-  electrician: ['electrician', 'electric', 'electrical', 'wire', 'wiring', 'fan', 'switch', 'light', 'bijli', 'mcb', 'inverter', 'socket', 'short circuit'],
-  cleaner: ['clean', 'cleaning', 'cleaner', 'safai', 'maid', 'bathroom', 'kitchen', 'deep clean', 'sofa', 'floor', 'dust', 'jhadoo'],
-  ac: ['ac', 'air conditioner', 'cooling', 'gas refill', 'split ac', 'window ac', 'hvac'],
-  appliance: ['appliance', 'fridge', 'refrigerator', 'washing', 'washer', 'microwave', 'geyser', 'tv', 'ro', 'purifier', 'heater', 'machine'],
-  carpenter: ['carpenter', 'carpentry', 'wood', 'door', 'lock', 'furniture', 'almari', 'cupboard', 'window', 'lakdi', 'bed', 'hinge'],
-  painter: ['paint', 'painter', 'painting', 'wall', 'rang', 'putty', 'polish', 'ceiling', 'primer'],
-};
-
-interface ActionLink {
-  label: string;
-  href?: string;
-  external?: boolean;
-  event?: 'qs:show-install';
-}
+import { getApiBaseUrl } from '@/lib/apiBase';
+import { useAuthStore } from '@/store/authStore';
+import {
+  ActionLink,
+  buildAssistantReply,
+  LiveOffer,
+  normalizeLiveServices,
+  ProviderAggregateStats,
+} from '@/lib/assistantEngine';
 
 interface ChatMessage {
   id: string;
   sender: 'assistant' | 'user';
   text: string;
   services?: Service[];
+  offers?: LiveOffer[];
   actions?: ActionLink[];
   followUps?: string[];
 }
@@ -79,269 +69,162 @@ interface SpeechWindow extends Window {
   webkitSpeechRecognition?: new () => SpeechRecognitionLike;
 }
 
-const INITIAL_MESSAGE: ChatMessage = {
-  id: 'welcome',
-  sender: 'assistant',
-  text: `Salaam! I'm the **QuickServices Assistant**.\n\nType or tap the **mic** to ask in English or Hinglish — find verified pros, check real prices from **₹${MIN_PRICE}**, track bookings, get OTP help, or install the app.`,
-  followUps: [
-    'Find a plumber',
-    'Services under ₹500',
-    'How does OTP work?',
-    'Install QuickServices app',
-  ],
-  actions: [
-    { label: 'Browse All Services', href: '/services' },
-    { label: 'Book Now', href: '/booking' },
-  ],
-};
-
 function renderFormattedText(text: string) {
   return text.split('\n').map((line, lineIdx) => {
-    const tokens = line.split(/(\*\*[^*]+\*\*)/g);
+    const tokens = line.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
     return (
       <span key={lineIdx} className="block min-h-[0.75em]">
-        {tokens.map((tok, i) =>
-          tok.startsWith('**') && tok.endsWith('**') && tok.length > 4 ? (
-            <strong key={i} className="font-extrabold">
-              {tok.slice(2, -2)}
-            </strong>
-          ) : (
-            <span key={i}>{tok}</span>
-          )
-        )}
+        {tokens.map((tok, i) => {
+          if (tok.startsWith('**') && tok.endsWith('**') && tok.length > 4) {
+            return (
+              <strong key={i} className="font-extrabold">
+                {tok.slice(2, -2)}
+              </strong>
+            );
+          }
+          if (tok.startsWith('*') && tok.endsWith('*') && tok.length > 2) {
+            return (
+              <em key={i} className="italic opacity-90">
+                {tok.slice(1, -1)}
+              </em>
+            );
+          }
+          return <span key={i}>{tok}</span>;
+        })}
       </span>
     );
   });
 }
 
-function extractBudgetMax(lower: string): number | null {
-  const match =
-    lower.match(/(?:under|below|less than|within|max|upto|up to|budget|tak)\s*₹?\s*(\d{3,5})/) ||
-    lower.match(/₹\s*(\d{3,5})\s*(?:se kam|under|tak|below|max)/);
-  if (match?.[1]) {
-    const val = Number(match[1]);
-    if (Number.isFinite(val) && val >= 100) return val;
+async function fetchJsonWithTimeout(url: string, timeoutMs = 4500) {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
   }
-  return null;
-}
-
-function findMatchingServices(lower: string): Service[] {
-  const scored: Array<{ service: Service; score: number }> = [];
-
-  for (const service of allServices) {
-    let score = 0;
-    const idLower = service.id.toLowerCase();
-    const nameLower = service.name.toLowerCase();
-    const catLower = service.category.toLowerCase();
-    const descLower = service.description.toLowerCase();
-
-    if (lower.includes(idLower)) score += 6;
-    if (nameLower.split(/\s+/).some((w) => w.length > 3 && lower.includes(w))) score += 4;
-    if (lower.includes(catLower)) score += 4;
-    if (service.details.some((d) => lower.includes(d.toLowerCase()))) score += 3;
-
-    const synonyms = SERVICE_KEYWORDS[idLower] || [];
-    for (const kw of synonyms) {
-      if (lower.includes(kw)) score += 5;
-    }
-
-    if (score === 0 && lower.length > 3) {
-      const words = lower.split(/\s+/).filter((w) => w.length > 3);
-      for (const w of words) {
-        if (nameLower.includes(w) || descLower.includes(w) || catLower.includes(w)) {
-          score += 2;
-        }
-      }
-    }
-
-    if (score > 0) scored.push({ service, score });
-  }
-
-  return scored
-    .sort((a, b) => b.score - a.score || a.service.numericPrice - b.service.numericPrice)
-    .slice(0, 3)
-    .map((item) => item.service);
-}
-
-function buildAssistantReply(query: string): Omit<ChatMessage, 'id' | 'sender'> {
-  const lower = query.toLowerCase().trim();
-
-  // Greetings
-  if (/^(hi|hello|hey|salaam|salam|assalam|namaste|good morning|good evening|kaise ho)\b/.test(lower)) {
-    return {
-      text: `Wa-alaikum-salaam / Hello! How can I help you with your home service today?`,
-      services: allServices.filter((s) => s.popular).slice(0, 3),
-      followUps: ['Services under ₹500', 'How to book?', 'Call support', 'Track my booking'],
-    };
-  }
-
-  // Install / PWA
-  if (/(install|download|app|home screen|pwa|iphone|ipad|android)/.test(lower)) {
-    return {
-      text: `You can install **QuickServices** right from your browser — no Play Store / App Store needed!\n\n• **Android / Desktop:** Tap **Install App** and confirm.\n• **iPhone / iPad (Safari):** Tap **Share → Add to Home Screen → Add**.`,
-      actions: [
-        { label: 'Install QuickServices App', event: 'qs:show-install' },
-      ],
-      followUps: ['Find a plumber', 'How does OTP work?', 'Areas covered'],
-    };
-  }
-
-  // OTP help
-  if (/(otp|verification|verify|code|spam|resend)/.test(lower)) {
-    return {
-      text: `Every booking uses a **6-digit email OTP** for your safety.\n\n1. Check your registered email inbox (and **Spam / Promotions**).\n2. Enter the 6-digit code to confirm the booking.\n3. Share it at your doorstep before work starts.`,
-      actions: [
-        { label: 'Open Login', href: '/login' },
-        { label: 'Contact Support', href: '/contact' },
-      ],
-      followUps: ['How to book?', 'Track my booking', 'Call support'],
-    };
-  }
-
-  // Track booking / history
-  if (/(track|status|my booking|bookings|history|kahan hai|mera order|mera booking)/.test(lower)) {
-    return {
-      text: `To track your technician live:\n\n1. Open **My Bookings**.\n2. Select your active booking.\n3. View live **GPS radar tracking** and call your assigned specialist directly.`,
-      actions: [
-        { label: 'My Bookings', href: '/dashboard/history' },
-        { label: 'Dashboard', href: '/dashboard' },
-      ],
-      followUps: ['Cancel or support help', 'Find another service'],
-    };
-  }
-
-  // Provider registration
-  if (/(provider|join|partner|kaam|job|earn|technician|register as)/.test(lower)) {
-    return {
-      text: `Want to grow your trade business with **QuickServices**? Register as a verified Service Provider across Kashmir — once approved by Admin, you'll receive customer bookings directly.`,
-      actions: [
-        { label: 'Become a Provider', href: '/providers' },
-        { label: 'Provider Sign Up', href: '/providers/register' },
-      ],
-      followUps: ['Areas covered', 'Call support'],
-    };
-  }
-
-  // Coverage / areas
-  if (/(area|city|district|location|kashmir|srinagar|handwara|kupwara|baramulla|sopore|budgam|anantnag|pulwama|ganderbal|jammu)/.test(lower)) {
-    return {
-      text: `QuickServices actively serves **Srinagar, Handwara, Kupwara, Baramulla, Sopore, Budgam, Anantnag, Pulwama, and Ganderbal** — with ongoing expansion to Jammu.\n\nAverage urgent dispatch time is **30 minutes**!`,
-      actions: [
-        { label: 'Book a Service', href: '/booking' },
-        { label: 'Browse Services', href: '/services' },
-      ],
-      followUps: ['Find a plumber', 'Services under ₹500'],
-    };
-  }
-
-  // Support / contact / complaints
-  if (/(support|help|contact|call|phone|number|whatsapp|complaint|issue|problem|madad)/.test(lower)) {
-    return {
-      text: `Our Handwara support team is ready to help with bookings, rescheduling, spare-part quotes, or complaints.\n\n• **Phone:** +91 96826 45127\n• **Email:** Quickservices114@gmail.com`,
-      actions: [
-        { label: 'Call +91 96826 45127', href: `tel:${PHONE_TEL}`, external: true },
-        { label: 'WhatsApp Support', href: WHATSAPP_URL, external: true },
-        { label: 'Open Support Form', href: '/contact' },
-      ],
-      followUps: ['Track my booking', 'How does OTP work?'],
-    };
-  }
-
-  // Login / password
-  if (/(login|sign in|password|forgot|account|google)/.test(lower)) {
-    return {
-      text: `You can sign in with your **email & password** or **Continue with Google**. Forgot your password? Reset it securely with email OTP.`,
-      actions: [
-        { label: 'Go to Login', href: '/login' },
-        { label: 'Forgot Password', href: '/forgot-password' },
-      ],
-      followUps: ['How does OTP work?', 'Call support'],
-    };
-  }
-
-  // Budget query
-  const maxBudget = extractBudgetMax(lower);
-  if (maxBudget !== null) {
-    const matches = allServices
-      .filter((s) => s.numericPrice <= maxBudget)
-      .sort((a, b) => a.numericPrice - b.numericPrice)
-      .slice(0, 3);
-    if (matches.length > 0) {
-      return {
-        text: `Here are verified QuickServices starting at or under **₹${maxBudget}** (with **₹0 advance payment**):`,
-        services: matches,
-        actions: [{ label: 'See All Services', href: '/services' }],
-        followUps: ['How to book?', 'Areas covered', 'Call support'],
-      };
-    }
-    return {
-      text: `Our services currently start from **₹${MIN_PRICE}** (no advance payment). Here are our lowest-priced options:`,
-      services: [...allServices].sort((a, b) => a.numericPrice - b.numericPrice).slice(0, 3),
-      actions: [{ label: 'See All Services', href: '/services' }],
-    };
-  }
-
-  // Service match (English + Hinglish keywords)
-  const matchedServices = findMatchingServices(lower);
-  if (matchedServices.length > 0) {
-    return {
-      text: `I found **${matchedServices.length}** matching verified service${matchedServices.length > 1 ? 's' : ''} with upfront pricing and **₹0 advance payment**:`,
-      services: matchedServices,
-      actions: [{ label: 'Browse All Services', href: '/services' }],
-      followUps: ['How to book?', 'How does OTP work?', 'Areas covered'],
-    };
-  }
-
-  // Pricing / payment / advance
-  if (/(price|pricing|rate|cost|charge|kitna|paisa|fee|pay|payment|upi|cash|advance)/.test(lower)) {
-    return {
-      text: `All QuickServices rates are upfront starting from **₹${MIN_PRICE}**.\n\n• **₹0 Advance Payment** — pay Cash or UPI only after job completion.\n• If spare parts are needed, the technician quotes the price first.`,
-      services: [...allServices].sort((a, b) => a.numericPrice - b.numericPrice).slice(0, 3),
-      actions: [{ label: 'Explore Prices', href: '/services' }],
-      followUps: ['Services under ₹500', 'How to book?'],
-    };
-  }
-
-  // Booking guide
-  if (/(book|booking|schedule|kaise|slot|gps|dispatch)/.test(lower)) {
-    return {
-      text: `Booking takes under **60 seconds**:\n\n1. Choose your service.\n2. Tap **Detect My Location** (1-click GPS) & pick a time slot.\n3. Confirm with your **6-digit email OTP** and track your pro live!`,
-      actions: [
-        { label: 'Start Booking', href: '/booking' },
-        { label: 'Explore Services', href: '/services' },
-      ],
-      followUps: ['Find a plumber', 'How does OTP work?', 'Areas covered'],
-    };
-  }
-
-  // Fallback
-  return {
-    text: `I didn't quite catch that — here are popular services you can book right away, or call/WhatsApp our Kashmir team directly:`,
-    services: allServices.filter((s) => s.popular).slice(0, 3),
-    actions: [
-      { label: 'Browse Services', href: '/services' },
-      { label: 'WhatsApp Help', href: WHATSAPP_URL, external: true },
-    ],
-    followUps: ['Services under ₹500', 'Track my booking', 'Install QuickServices app'],
-  };
 }
 
 export default function QuickServicesAssistant() {
+  const { user, isAuthenticated } = useAuthStore();
+  const API_URL = getApiBaseUrl();
+
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([INITIAL_MESSAGE]);
+  const [liveServices, setLiveServices] = useState<Service[]>(allServices);
+  const [liveOffers, setLiveOffers] = useState<LiveOffer[]>([]);
+  const [providerStats, setProviderStats] = useState<ProviderAggregateStats | null>(null);
+  const [isLiveSynced, setIsLiveSynced] = useState(false);
+  const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [input, setInput] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [speakReplies, setSpeakReplies] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const hasFetchedRef = useRef(false);
+
+  const minPrice = useMemo(
+    () => Math.min(...liveServices.map((s) => s.numericPrice)),
+    [liveServices]
+  );
+
+  const welcomeMessage = useMemo<ChatMessage>(() => {
+    const isProvider = user?.role === 'provider';
+    const isAdmin = Boolean(user?.isAdmin || user?.role === 'admin');
+    const followUps = isProvider
+      ? ['Provider earnings & payouts', 'Add a custom service', 'Areas covered', 'Call support']
+      : isAdmin
+        ? ['Open Admin Panel', 'Offers & coupons', 'Become a provider (₹100)', 'Areas covered']
+        : [
+            'Find a plumber',
+            'Offers & coupons',
+            'Services under ₹500',
+            'Become a provider (₹100)',
+            'Track my booking',
+            'Install QuickServices app',
+          ];
+
+    return {
+      id: 'welcome',
+      sender: 'assistant',
+      text: `Salaam${user?.username ? `, **${user.username}**` : ''}! I'm the **QuickServices Assistant**.\n\nType or tap the **mic** in English or Hinglish to check live prices from **₹${minPrice}**, active offers, booking tracking, OTP help, or provider registration (**₹100** upfront).`,
+      followUps,
+      actions: [
+        { label: 'Browse All Services', href: '/services' },
+        { label: 'Book Now', href: '/booking' },
+      ],
+    };
+  }, [minPrice, user]);
+
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const displayMessages = useMemo(
+    () => (messages.length > 0 ? messages : [welcomeMessage]),
+    [messages, welcomeMessage]
+  );
+
+  // Fetch live MongoDB catalog, active offers, and aggregate provider counts when opened
+  useEffect(() => {
+    if (!isOpen || hasFetchedRef.current) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+
+    hasFetchedRef.current = true;
+    let cancelled = false;
+
+    const loadLiveContext = async () => {
+      // Primary: single fast public endpoint
+      const snapshot = await fetchJsonWithTimeout(`${API_URL}/public/assistant-data`);
+      if (cancelled) return;
+
+      if (snapshot?.success) {
+        if (Array.isArray(snapshot.services) && snapshot.services.length > 0) {
+          setLiveServices(normalizeLiveServices(snapshot.services));
+        }
+        if (Array.isArray(snapshot.offers)) {
+          setLiveOffers(snapshot.offers);
+        }
+        if (snapshot.providerStats) {
+          setProviderStats(snapshot.providerStats);
+        }
+        setIsLiveSynced(true);
+        return;
+      }
+
+      // Fallback: existing public endpoints (works on older deployed backend too)
+      const [svcData, offerData] = await Promise.all([
+        fetchJsonWithTimeout(`${API_URL}/public/services`),
+        fetchJsonWithTimeout(`${API_URL}/public/offers`),
+      ]);
+      if (cancelled) return;
+
+      let synced = false;
+      if (svcData?.success && Array.isArray(svcData.services) && svcData.services.length > 0) {
+        setLiveServices(normalizeLiveServices(svcData.services));
+        synced = true;
+      }
+      if (offerData?.success && Array.isArray(offerData.offers)) {
+        setLiveOffers(offerData.offers);
+        synced = true;
+      }
+      if (synced) setIsLiveSynced(true);
+    };
+
+    void loadLiveContext();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, API_URL]);
 
   const speak = useCallback(
     (rawText: string) => {
       if (!speakReplies || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
       try {
         window.speechSynthesis.cancel();
-        const plain = rawText.replace(/\*\*/g, '').replace(/[•→]/g, ' ');
-        const utterance = new SpeechSynthesisUtterance(plain.slice(0, 260));
+        const plain = rawText.replace(/\*\*/g, '').replace(/\*/g, '').replace(/[•→]/g, ' ');
+        const utterance = new SpeechSynthesisUtterance(plain.slice(0, 280));
         utterance.lang = 'en-IN';
         utterance.rate = 1.02;
         window.speechSynthesis.speak(utterance);
@@ -390,6 +273,17 @@ export default function QuickServicesAssistant() {
     }
   }, [isOpen]);
 
+  const copyCoupon = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(code);
+      toast.success(`Coupon ${code} copied!`);
+      window.setTimeout(() => setCopiedCode(null), 2000);
+    } catch {
+      toast.error('Could not copy coupon code.');
+    }
+  };
+
   const sendMessage = useCallback(
     (text: string) => {
       const trimmed = text.trim();
@@ -400,18 +294,29 @@ export default function QuickServicesAssistant() {
         sender: 'user',
         text: trimmed,
       };
-      const reply = buildAssistantReply(trimmed);
+      const reply = buildAssistantReply(trimmed, {
+        services: liveServices,
+        offers: liveOffers,
+        providerStats,
+        userRole: user?.isAdmin ? 'admin' : user?.role || null,
+        isAuthenticated,
+        isLiveSynced,
+      });
       const assistantMsg: ChatMessage = {
         id: `a-${Date.now() + 1}`,
         sender: 'assistant',
         ...reply,
       };
 
-      setMessages((prev) => [...prev, userMsg, assistantMsg]);
+      setMessages((prev) =>
+        prev.length > 0
+          ? [...prev, userMsg, assistantMsg]
+          : [welcomeMessage, userMsg, assistantMsg]
+      );
       setInput('');
       speak(reply.text);
     },
-    [speak]
+    [isAuthenticated, isLiveSynced, liveOffers, liveServices, providerStats, speak, user, welcomeMessage]
   );
 
   const toggleVoice = () => {
@@ -463,6 +368,13 @@ export default function QuickServicesAssistant() {
     }
   };
 
+  const resetChat = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    setMessages([]);
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -475,7 +387,7 @@ export default function QuickServicesAssistant() {
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="flex h-[84dvh] sm:h-[620px] w-full sm:max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/12 bg-white dark:bg-[#0d1117] shadow-2xl"
+        className="flex h-[85dvh] sm:h-[640px] w-full sm:max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-white/12 bg-white dark:bg-[#0d1117] shadow-2xl"
       >
         {/* Header */}
         <div className="flex items-center justify-between gap-2 bg-[linear-gradient(135deg,#0b192c,#0f62c9,#2563eb)] px-4 py-3.5 text-white shrink-0">
@@ -485,7 +397,10 @@ export default function QuickServicesAssistant() {
             </div>
             <div className="min-w-0">
               <p className="text-sm font-black leading-tight truncate">QuickServices Assistant</p>
-              <p className="text-[11px] text-blue-100 truncate">Voice &amp; Chat Helper • English / Hinglish</p>
+              <p className="text-[11px] text-blue-100 truncate flex items-center gap-1.5">
+                <span className={`inline-block h-1.5 w-1.5 rounded-full ${isLiveSynced ? 'bg-emerald-300' : 'bg-amber-300'}`} />
+                <span>{isLiveSynced ? 'Live catalog synced' : 'English / Hinglish helper'}</span>
+              </p>
             </div>
           </div>
           <div className="flex items-center gap-1 shrink-0">
@@ -500,7 +415,7 @@ export default function QuickServicesAssistant() {
             </button>
             <button
               type="button"
-              onClick={() => setMessages([INITIAL_MESSAGE])}
+              onClick={resetChat}
               title="Reset chat"
               aria-label="Reset chat"
               className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/12 hover:bg-white/22 transition"
@@ -520,13 +435,13 @@ export default function QuickServicesAssistant() {
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto p-3.5 sm:p-4 space-y-3.5 bg-slate-50/70 dark:bg-[#090d14]">
-          {messages.map((msg) => (
+          {displayMessages.map((msg) => (
             <div
               key={msg.id}
               className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'} gap-2`}
             >
               <div
-                className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-[13px] leading-relaxed shadow-xs ${
+                className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-[13px] leading-relaxed shadow-xs ${
                   msg.sender === 'user'
                     ? 'bg-[linear-gradient(135deg,#0f62c9,#2563eb)] text-white rounded-br-md font-medium'
                     : 'bg-white dark:bg-[#161b22] text-slate-800 dark:text-slate-100 border border-slate-200/80 dark:border-white/10 rounded-bl-md'
@@ -534,6 +449,47 @@ export default function QuickServicesAssistant() {
               >
                 {renderFormattedText(msg.text)}
               </div>
+
+              {/* Live Offer Cards */}
+              {msg.offers && msg.offers.length > 0 && (
+                <div className="w-full space-y-2">
+                  {msg.offers.map((offer, idx) => (
+                    <div
+                      key={offer._id || `${offer.code}-${idx}`}
+                      className="flex items-center justify-between gap-2.5 rounded-2xl border border-amber-200 dark:border-amber-500/35 bg-amber-50/80 dark:bg-amber-500/12 p-2.5"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-white">
+                          <Tag className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                            {offer.title}
+                          </p>
+                          <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 truncate">
+                            {offer.code}
+                            {offer.discount
+                              ? ` • ${offer.discountType === 'flat' ? `₹${offer.discount}` : `${offer.discount}%`} OFF`
+                              : ''}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => void copyCoupon(offer.code)}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-white dark:bg-[#0d1117] border border-amber-300 dark:border-amber-500/40 px-2.5 py-1.5 text-[11px] font-extrabold text-slate-900 dark:text-white hover:bg-amber-100 dark:hover:bg-white/10 transition"
+                      >
+                        {copiedCode === offer.code ? (
+                          <Check className="h-3 w-3 text-emerald-500" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                        <span>{copiedCode === offer.code ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {/* Service Cards */}
               {msg.services && msg.services.length > 0 && (
@@ -553,8 +509,9 @@ export default function QuickServicesAssistant() {
                           <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
                             {service.name}
                           </p>
-                          <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                            {service.category} • <span className="text-emerald-600 dark:text-emerald-400">{service.price}</span>
+                          <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 truncate">
+                            {service.category} •{' '}
+                            <span className="text-emerald-600 dark:text-emerald-400">{service.price}</span>
                           </p>
                         </div>
                       </div>

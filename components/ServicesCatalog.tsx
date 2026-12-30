@@ -17,7 +17,7 @@ import {
   ShieldCheck,
   RotateCcw
 } from 'lucide-react';
-import { allServices, servicesById, Service } from '@/lib/services';
+import { servicesById, Service } from '@/lib/services';
 import { getApiBaseUrl } from '@/lib/apiBase';
 
 const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1581244277943-fe4a9c777189?auto=format&fit=crop&w=600&q=80';
@@ -84,8 +84,9 @@ export default function ServicesCatalog({
   const router = useRouter();
   const API_URL = getApiBaseUrl();
 
-  // Dynamic live services state (defaults to static, updates when API responds)
-  const [servicesList, setServicesList] = useState<Service[]>(allServices);
+  // Strictly live MongoDB services only (no hardcoded fallback services)
+  const [servicesList, setServicesList] = useState<Service[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -96,7 +97,7 @@ export default function ServicesCatalog({
           res = await fetch(`${API_URL}/services`);
         }
         const data = await res.json();
-        if (data.success && Array.isArray(data.services) && data.services.length > 0) {
+        if (data.success && Array.isArray(data.services)) {
           interface ApiServiceItem {
             id?: string;
             _id?: string;
@@ -123,16 +124,14 @@ export default function ServicesCatalog({
             submittedBy?: string;
           }
           const mapped: Service[] = data.services.map((s: ApiServiceItem) => {
-            const staticMatch = allServices.find(
-              as => as.id === s.id || as.name.toLowerCase() === s.name.toLowerCase()
-            );
+            const staticMatch = s.id ? servicesById[s.id] : undefined;
             const calculatedPrice = s.totalEstimatedPrice || s.basePrice || s.price;
             return {
-              id: s.id || s._id,
+              id: s.id || s._id || s.name.toLowerCase().replace(/\s+/g, '-'),
               name: s.name,
               icon: s.icon || staticMatch?.icon || '🔧',
               description: s.description || staticMatch?.description || '',
-              details: Array.isArray(s.details) && s.details.length > 0 ? s.details : (staticMatch?.details || [s.description]),
+              details: Array.isArray(s.details) && s.details.length > 0 ? s.details : [s.description || 'Doorstep service'],
               price: s.pricingUnit === 'per_hour' || s.priceUnit === 'hour'
                 ? `₹${s.hourlyRate || s.basePrice || s.price || 300}`
                 : `₹${calculatedPrice || 499}`,
@@ -144,7 +143,7 @@ export default function ServicesCatalog({
               reviewsCount: Number(s.reviewsCount) || undefined,
               eta: staticMatch?.eta || 'Fast doorstep dispatch',
               color: staticMatch?.color || 'from-blue-500 to-indigo-700',
-              category: (s.category && s.category !== 'General Maintenance') ? s.category : (staticMatch?.category || s.category || 'General Maintenance'),
+              category: s.category || 'General Maintenance',
               popular: s.isProviderSubmitted ? false : (staticMatch?.popular ?? true),
               image: resolveServiceImage(s.image, API_URL) || staticMatch?.image || FALLBACK_IMAGE,
               isProviderSubmitted: Boolean(s.isProviderSubmitted),
@@ -152,11 +151,9 @@ export default function ServicesCatalog({
             };
           });
 
-          // Deduplicate by both ID and Name so no duplicate cards or keys can ever occur
-          const merged = [...mapped, ...allServices];
           const uniqueServices: Service[] = [];
           const seen = new Set<string>();
-          for (const s of merged) {
+          for (const s of mapped) {
             const idKey = (s.id || s._id || '').toLowerCase().trim();
             const nameKey = (s.name || '').toLowerCase().trim();
             if ((idKey && seen.has(idKey)) || (nameKey && seen.has(nameKey))) {
@@ -170,12 +167,17 @@ export default function ServicesCatalog({
           if (active) {
             setServicesList(uniqueServices);
           }
+        } else if (active) {
+          setServicesList([]);
         }
       } catch (err) {
-        console.warn('Could not load live services from API, using default catalog:', err);
+        console.warn('Could not load live services from API:', err);
+        if (active) setServicesList([]);
+      } finally {
+        if (active) setServicesLoading(false);
       }
     };
-    fetchServicesFromDb();
+    void fetchServicesFromDb();
     return () => { active = false; };
   }, [API_URL]);
 
@@ -658,18 +660,34 @@ export default function ServicesCatalog({
             </div>
 
             {/* Service Cards Grid (Side-by-side with Filter) */}
-            {filteredServices.length === 0 ? (
+            {servicesLoading ? (
+              <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-5 animate-pulse">
+                {[0, 1, 2, 3].map((k) => (
+                  <div key={k} className="h-64 rounded-2xl sm:rounded-3xl bg-slate-200 dark:bg-white/10" />
+                ))}
+              </div>
+            ) : servicesList.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-slate-300 dark:border-white/15 p-12 text-center bg-white dark:bg-[#161b22]">
-                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-3xl">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-3xl">
+                  🛠️
+                </div>
+                <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">No services added yet</h3>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+                  The service catalog is currently empty. Add your own services from the Admin Panel or Provider Dashboard to display them here.
+                </p>
+              </div>
+            ) : filteredServices.length === 0 ? (
+              <div className="rounded-3xl border border-dashed border-slate-300 dark:border-white/15 p-12 text-center bg-white dark:bg-[#161b22]">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-3xl">
                   🔍
                 </div>
                 <h3 className="mt-4 text-lg font-bold text-slate-900 dark:text-white">No services match your filters</h3>
-                <p className="mt-1 text-xs text-slate-500 max-w-sm mx-auto">
-                  Try clearing your active filters or searching for something else like plumber, cleaner, or electrician.
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+                  Try clearing your active filters or searching for something else.
                 </p>
                 <button
                   onClick={clearAllFilters}
-                  className="mt-5 rounded-full bg-slate-900 px-6 py-2.5 text-xs font-bold text-white hover:bg-slate-800 transition"
+                  className="mt-5 rounded-full bg-slate-900 dark:bg-blue-600 px-6 py-2.5 text-xs font-bold text-white hover:bg-slate-800 dark:hover:bg-blue-700 transition"
                 >
                   Reset All Filters
                 </button>

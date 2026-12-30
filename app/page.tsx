@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -17,6 +17,7 @@ import {
   Headphones,
   HelpCircle,
   IndianRupee,
+  Loader2,
   LocateFixed,
   Lock,
   MapPin,
@@ -31,24 +32,50 @@ import {
   Smartphone,
   Sparkles,
   UserCheck,
+  X,
   Zap,
 } from 'lucide-react';
 import ServicesCatalog from '@/components/ServicesCatalog';
-import { allServices, servicesById } from '@/lib/services';
+import { getApiBaseUrl } from '@/lib/apiBase';
 
-const MIN_SERVICE_PRICE = Math.min(...allServices.map((s) => s.numericPrice));
+interface LiveServiceItem {
+  _id?: string;
+  id?: string;
+  name: string;
+  icon?: string;
+  category?: string;
+  basePrice?: number;
+  hourlyRate?: number;
+  totalEstimatedPrice?: number;
+  priceUnit?: string;
+  pricingUnit?: string;
+}
 
-const serviceAreas = [
-  'Srinagar',
-  'Handwara',
-  'Kupwara',
-  'Baramulla',
-  'Sopore',
-  'Budgam',
-  'Anantnag',
-  'Pulwama',
-  'Ganderbal',
-];
+interface AreaServiceItem {
+  id: string;
+  name: string;
+  icon: string;
+  category: string;
+  price: number | null;
+  priceUnit: string;
+  providerCount: number;
+}
+
+interface ActiveAreaItem {
+  name: string;
+  providerCount: number;
+  onlineCount: number;
+  serviceCount: number;
+  services: AreaServiceItem[];
+}
+
+interface DetectedGpsLocation {
+  fullAddress: string;
+  city: string;
+  pincode: string;
+  lat: number;
+  lng: number;
+}
 
 const faqs = [
   {
@@ -61,7 +88,7 @@ const faqs = [
   },
   {
     q: 'Are the repair prices fixed or will there be hidden charges?',
-    a: `Every service shows its upfront rate before you book — rates start from ₹${MIN_SERVICE_PRICE} and are confirmed in the app. If spare parts are needed, the specialist gives you a clear quote before any replacement.`,
+    a: 'Every service shows its upfront rate before you book and is confirmed in the app. If spare parts are needed, the specialist gives you a clear revised estimate requiring your approval before any extra charge applies.',
   },
   {
     q: 'Can I call the assigned technician directly before they arrive?',
@@ -79,29 +106,156 @@ const faqs = [
 
 export default function HomePage() {
   const router = useRouter();
+  const API_URL = getApiBaseUrl();
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [selectedQuickService, setSelectedQuickService] = useState('plumber');
+  const [selectedQuickService, setSelectedQuickService] = useState('');
   const [heroQuery, setHeroQuery] = useState('');
 
-  // Prices always come from the single services data source — never hardcoded
-  const quickServices = [
-    { id: 'plumber', name: 'Plumber', icon: '🔧' },
-    { id: 'electrician', name: 'Electrician', icon: '⚡' },
-    { id: 'appliance', name: 'Appliance Repair', icon: '❄️' },
-    { id: 'cleaner', name: 'Home Cleaning', icon: '🧹' },
-  ].map((s) => ({
-    ...s,
-    price: `From ₹${servicesById[s.id]?.numericPrice ?? '—'}`,
-  }));
+  // Live services from MongoDB (zero hardcoded fallback services)
+  const [liveServices, setLiveServices] = useState<LiveServiceItem[]>([]);
+  const [servicesLoading, setServicesLoading] = useState(true);
 
-  const chipServices = [
-    { id: 'plumber', label: 'Plumber', icon: '🔧' },
-    { id: 'electrician', label: 'Electrician', icon: '⚡' },
-    { id: 'cleaner', label: 'Cleaning', icon: '🧹' },
-    { id: 'appliance', label: 'AC & Appliance', icon: '❄️' },
-    { id: 'painter', label: 'Painter', icon: '🎨' },
-    { id: 'carpenter', label: 'Carpenter', icon: '🔨' },
-  ];
+  // Real GPS location detection state (homepage -> booking auto-fill)
+  const [gpsStatus, setGpsStatus] = useState<'idle' | 'detecting' | 'geocoding' | 'success' | 'error'>('idle');
+  const [gpsMessage, setGpsMessage] = useState('');
+  const [detectedLoc, setDetectedLoc] = useState<DetectedGpsLocation | null>(null);
+
+  // Live Active Areas from approved providers in MongoDB
+  const [activeAreas, setActiveAreas] = useState<ActiveAreaItem[]>([]);
+  const [areasLoading, setAreasLoading] = useState(true);
+  const [selectedAreaName, setSelectedAreaName] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadAreasAndServices = async () => {
+      try {
+        const [areasRes, servicesRes] = await Promise.allSettled([
+          fetch(`${API_URL}/public/active-areas`),
+          fetch(`${API_URL}/public/services`),
+        ]);
+        if (areasRes.status === 'fulfilled' && areasRes.value.ok) {
+          const data = await areasRes.value.json();
+          if (!cancelled && data.success && Array.isArray(data.areas)) {
+            setActiveAreas(data.areas);
+          }
+        }
+        if (servicesRes.status === 'fulfilled' && servicesRes.value.ok) {
+          const sData = await servicesRes.value.json();
+          if (!cancelled && sData.success && Array.isArray(sData.services)) {
+            setLiveServices(sData.services);
+            const firstId = sData.services[0]?.id || sData.services[0]?._id || '';
+            if (firstId) setSelectedQuickService(firstId);
+          }
+        }
+      } catch {
+        // leave empty cleanly if backend is offline
+      } finally {
+        if (!cancelled) {
+          setAreasLoading(false);
+          setServicesLoading(false);
+        }
+      }
+    };
+    void loadAreasAndServices();
+    return () => {
+      cancelled = true;
+    };
+  }, [API_URL]);
+
+  const selectedArea = activeAreas.find(
+    (a) => a.name.toLowerCase() === (selectedAreaName || '').toLowerCase()
+  ) || null;
+
+  const handleHomeGpsDetect = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGpsStatus('error');
+      setGpsMessage('GPS is not supported by this browser. Enter your address on the booking page.');
+      return;
+    }
+
+    setGpsStatus('detecting');
+    setGpsMessage('Requesting real GPS access...');
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        setGpsStatus('geocoding');
+        setGpsMessage('Resolving your doorstep address...');
+
+        let fullAddress = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+        let city = '';
+        let pincode = '';
+
+        try {
+          const res = await fetch(`${API_URL}/public/reverse-geocode?lat=${lat}&lng=${lng}`);
+          const data = await res.json();
+          if (data.success && data.address) {
+            fullAddress = data.address.fullAddress || fullAddress;
+            city = data.address.city || '';
+            pincode = data.address.pincode || '';
+          }
+        } catch {
+          // keep exact GPS coordinates if reverse geocode fails
+        }
+
+        const resolved: DetectedGpsLocation = { fullAddress, city, pincode, lat, lng };
+        setDetectedLoc(resolved);
+        setGpsStatus('success');
+        setGpsMessage(city ? `${fullAddress}` : `GPS pinned: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+
+        try {
+          sessionStorage.setItem('qs_detected_location', JSON.stringify(resolved));
+        } catch {
+          // ignore storage quota errors
+        }
+      },
+      (err) => {
+        setGpsStatus('error');
+        if (err.code === err.PERMISSION_DENIED) {
+          setGpsMessage('Location permission denied. Allow GPS in your browser or enter your address at booking.');
+        } else if (err.code === err.TIMEOUT) {
+          setGpsMessage('GPS timed out. Please retry outdoors or enter your address at booking.');
+        } else {
+          setGpsMessage('Could not detect GPS location right now. Please try again.');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+    );
+  };
+
+  const handleGoToBooking = (serviceId: string, city?: string) => {
+    const params = new URLSearchParams({ service: serviceId });
+    const targetCity = city || detectedLoc?.city || '';
+    if (targetCity) params.set('city', targetCity);
+    router.push(`/booking?${params.toString()}`);
+  };
+
+  // Strictly derived from live MongoDB services — never hardcoded
+  const getServiceNumericPrice = (s: LiveServiceItem) =>
+    Number(s.totalEstimatedPrice || s.basePrice || s.hourlyRate || 0);
+
+  const minLivePrice = liveServices.length > 0
+    ? Math.min(...liveServices.map(getServiceNumericPrice).filter((n) => n > 0))
+    : 0;
+
+  const quickServices = liveServices.slice(0, 4).map((s) => {
+    const id = s.id || s._id || s.name;
+    const numPrice = getServiceNumericPrice(s);
+    const isHourly = s.pricingUnit === 'per_hour' || s.priceUnit === 'hour';
+    return {
+      id,
+      name: s.name,
+      icon: s.icon || '🔧',
+      price: numPrice > 0 ? `From ₹${numPrice}${isHourly ? '/hr' : ''}` : 'Price on request',
+    };
+  });
+
+  const chipServices = liveServices.slice(0, 6).map((s) => ({
+    id: s.id || s._id || s.name,
+    label: s.name,
+    icon: s.icon || '🔧',
+  }));
 
   const handleHeroSearch = (e: FormEvent) => {
     e.preventDefault();
@@ -110,14 +264,14 @@ export default function HomePage() {
       router.push('/services');
       return;
     }
-    const exactMatch = allServices.find(
+    const exactMatch = liveServices.find(
       (s) =>
-        s.id.toLowerCase() === q ||
+        (s.id || '').toLowerCase() === q ||
         s.name.toLowerCase().includes(q) ||
-        s.category.toLowerCase().includes(q)
+        (s.category || '').toLowerCase().includes(q)
     );
     if (exactMatch) {
-      router.push(`/booking?service=${encodeURIComponent(exactMatch.id)}`);
+      router.push(`/booking?service=${encodeURIComponent(exactMatch.id || exactMatch._id || exactMatch.name)}`);
       return;
     }
     const catalog = document.getElementById('popular-services');
@@ -150,8 +304,14 @@ export default function HomePage() {
               </h1>
 
               <p className="mx-auto lg:mx-0 max-w-xl text-sm sm:text-base lg:text-lg leading-relaxed text-slate-600 dark:text-slate-300">
-                Book background-checked plumbers, electricians, cleaners, and appliance technicians with 1-click GPS location, OTP security, and upfront pricing from{' '}
-                <strong className="text-slate-900 dark:text-white">₹{MIN_SERVICE_PRICE}</strong>.
+                Book background-checked local specialists with 1-click GPS location, OTP security, and upfront pricing
+                {minLivePrice > 0 && Number.isFinite(minLivePrice) ? (
+                  <>
+                    {' '}from <strong className="text-slate-900 dark:text-white">₹{minLivePrice}</strong>.
+                  </>
+                ) : (
+                  '.'
+                )}
               </p>
 
               {/* Quick Search Bar */}
@@ -178,23 +338,25 @@ export default function HomePage() {
                 </button>
               </form>
 
-              {/* Swipeable Quick Category Chips (Mobile-First) */}
-              <div className="flex w-full max-w-full min-w-0 items-center gap-2 overflow-x-auto pb-1 no-scrollbar sm:flex-wrap justify-start lg:justify-start">
-                {chipServices.map((chip) => (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    onClick={() => {
-                      setSelectedQuickService(chip.id);
-                      router.push(`/booking?service=${chip.id}`);
-                    }}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/12 bg-white dark:bg-[#161b22] px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-xs transition hover:border-[#0f62c9] hover:text-[#0f62c9] dark:hover:border-[#4f9cff] dark:hover:text-[#60a5fa] active:scale-95"
-                  >
-                    <span>{chip.icon}</span>
-                    <span className="whitespace-nowrap">{chip.label}</span>
-                  </button>
-                ))}
-              </div>
+              {/* Swipeable Quick Category Chips (from live MongoDB services) */}
+              {chipServices.length > 0 && (
+                <div className="flex w-full max-w-full min-w-0 items-center gap-2 overflow-x-auto pb-1 no-scrollbar sm:flex-wrap justify-start lg:justify-start">
+                  {chipServices.map((chip) => (
+                    <button
+                      key={chip.id}
+                      type="button"
+                      onClick={() => {
+                        setSelectedQuickService(chip.id);
+                        router.push(`/booking?service=${encodeURIComponent(chip.id)}`);
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/12 bg-white dark:bg-[#161b22] px-3.5 py-2 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-xs transition hover:border-[#0f62c9] hover:text-[#0f62c9] dark:hover:border-[#4f9cff] dark:hover:text-[#60a5fa] active:scale-95"
+                    >
+                      <span>{chip.icon}</span>
+                      <span className="whitespace-nowrap">{chip.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Hero CTAs */}
               <div className="flex w-full min-w-0 flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-2.5 pt-1">
@@ -214,7 +376,7 @@ export default function HomePage() {
                   }}
                   className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-300 dark:border-white/15 bg-white dark:bg-[#161b22] px-6 py-3.5 text-sm font-bold text-slate-700 dark:text-slate-200 shadow-xs transition hover:bg-slate-50 dark:hover:bg-white/6 active:scale-95"
                 >
-                  <span>Explore 20+ Services</span>
+                  <span>{liveServices.length > 0 ? `Explore ${liveServices.length} Service${liveServices.length === 1 ? '' : 's'}` : 'Explore Services'}</span>
                   <ChevronDown className="h-4 w-4 text-slate-400 shrink-0" />
                 </button>
               </div>
@@ -259,84 +421,137 @@ export default function HomePage() {
                     </div>
                   </div>
 
-                  {/* Quick Category Grid */}
+                  {/* Quick Category Grid (Strictly Live MongoDB Services) */}
                   <div className="space-y-2">
                     <p className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                       Choose Popular Service
                     </p>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {quickServices.map((s) => {
-                        const isSelected = selectedQuickService === s.id;
-                        return (
-                          <button
-                            key={s.id}
-                            type="button"
-                            onClick={() => setSelectedQuickService(s.id)}
-                            className={`flex min-w-0 flex-col items-start rounded-2xl border p-3 text-left transition-all ${
-                              isSelected
-                                ? 'border-[#0f62c9] bg-blue-50/80 dark:bg-blue-950/45 dark:border-[#4f9cff] ring-2 ring-[#0f62c9]/15'
-                                : 'border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.04] hover:border-slate-300 dark:hover:border-white/20'
-                            }`}
-                          >
-                            <div className="flex w-full items-center justify-between">
-                              <span className="text-xl">{s.icon}</span>
-                              {isSelected && (
-                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0f62c9] text-white">
-                                  <Check className="h-3 w-3" />
-                                </span>
-                              )}
-                            </div>
-                            <span className="mt-1.5 w-full text-xs font-extrabold leading-tight text-slate-900 dark:text-white">
-                              {s.name}
-                            </span>
-                            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                              {s.price}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                    {servicesLoading ? (
+                      <div className="grid grid-cols-2 gap-2.5 animate-pulse">
+                        {[0, 1, 2, 3].map((k) => (
+                          <div key={k} className="h-20 rounded-2xl bg-slate-200 dark:bg-white/10" />
+                        ))}
+                      </div>
+                    ) : quickServices.length === 0 ? (
+                      <div className="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 bg-slate-50/70 dark:bg-white/[0.03] px-4 py-6 text-center space-y-1">
+                        <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200">
+                          No services added yet
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Add services from the Admin Panel or Provider Dashboard to show them here.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-2.5">
+                        {quickServices.map((s) => {
+                          const isSelected = selectedQuickService === s.id;
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => setSelectedQuickService(s.id)}
+                              className={`flex min-w-0 flex-col items-start rounded-2xl border p-3 text-left transition-all ${
+                                isSelected
+                                  ? 'border-[#0f62c9] bg-blue-50/80 dark:bg-blue-950/45 dark:border-[#4f9cff] ring-2 ring-[#0f62c9]/15'
+                                  : 'border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.04] hover:border-slate-300 dark:hover:border-white/20'
+                              }`}
+                            >
+                              <div className="flex w-full items-center justify-between">
+                                <span className="text-xl">{s.icon}</span>
+                                {isSelected && (
+                                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0f62c9] text-white">
+                                    <Check className="h-3 w-3" />
+                                  </span>
+                                )}
+                              </div>
+                              <span className="mt-1.5 w-full text-xs font-extrabold leading-tight text-slate-900 dark:text-white truncate">
+                                {s.name}
+                              </span>
+                              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                {s.price}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
-                  {/* GPS Shortcut */}
-                  <button
-                    type="button"
-                    onClick={() => router.push(`/booking?service=${selectedQuickService}`)}
-                    className="flex w-full items-center justify-between rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] p-3 text-left transition hover:border-[#0f62c9] hover:bg-blue-50/50 dark:hover:bg-white/[0.08]"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600/10 text-[#0f62c9] dark:text-[#4f9cff]">
-                        <LocateFixed className="h-4 w-4" />
+                  {/* Real 1-Click GPS Location Detect */}
+                  <div className="space-y-1.5">
+                    <button
+                      type="button"
+                      onClick={handleHomeGpsDetect}
+                      disabled={gpsStatus === 'detecting' || gpsStatus === 'geocoding'}
+                      className={`flex w-full items-center justify-between rounded-2xl border p-3 text-left transition disabled:opacity-70 ${
+                        gpsStatus === 'success'
+                          ? 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-500/10'
+                          : gpsStatus === 'error'
+                            ? 'border-amber-300 dark:border-amber-500/40 bg-amber-50/70 dark:bg-amber-500/10'
+                            : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.04] hover:border-[#0f62c9] hover:bg-blue-50/50 dark:hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                          gpsStatus === 'success'
+                            ? 'bg-emerald-600/15 text-emerald-600 dark:text-emerald-400'
+                            : 'bg-blue-600/10 text-[#0f62c9] dark:text-[#4f9cff]'
+                        }`}>
+                          {gpsStatus === 'detecting' || gpsStatus === 'geocoding' ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : gpsStatus === 'success' ? (
+                            <CheckCircle2 className="h-4 w-4" />
+                          ) : (
+                            <LocateFixed className="h-4 w-4" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                            {gpsStatus === 'success'
+                              ? `Detected: ${detectedLoc?.city || 'GPS Pinned'}`
+                              : gpsStatus === 'detecting'
+                                ? 'Detecting real GPS...'
+                                : gpsStatus === 'geocoding'
+                                  ? 'Resolving address...'
+                                  : '1-Click GPS Location Detect'}
+                          </p>
+                          <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400 line-clamp-2">
+                            {gpsMessage || 'Auto-fill doorstep address at booking'}
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
-                          1-Click GPS Location Detect
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          Auto-fill doorstep address at booking
-                        </p>
-                      </div>
-                    </div>
-                    <span className="ml-2 text-xs font-extrabold text-emerald-600 dark:text-emerald-400 shrink-0">
-                      Try →
-                    </span>
-                  </button>
+                      <span className="ml-2 text-xs font-extrabold text-emerald-600 dark:text-emerald-400 shrink-0 whitespace-nowrap">
+                        {gpsStatus === 'success' ? 'Re-detect' : 'Detect →'}
+                      </span>
+                    </button>
+                  </div>
 
                   {/* Primary Booking CTA */}
                   <button
                     type="button"
-                    onClick={() => router.push(`/booking?service=${selectedQuickService}`)}
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] py-3.5 text-sm font-extrabold text-white shadow-lg shadow-blue-500/25 transition hover:opacity-95 active:scale-[0.99]"
+                    disabled={quickServices.length === 0}
+                    onClick={() => {
+                      if (selectedQuickService) handleGoToBooking(selectedQuickService);
+                    }}
+                    className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[linear-gradient(135deg,#0f62c9,#ff8a3d)] py-3.5 text-sm font-extrabold text-white shadow-lg shadow-blue-500/25 transition hover:opacity-95 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    <span>Continue to Instant Booking</span>
-                    <ArrowRight className="h-4 w-4" />
+                    <span>
+                      {quickServices.length === 0
+                        ? 'No Services Available Yet'
+                        : detectedLoc?.city
+                          ? `Book in ${detectedLoc.city}`
+                          : 'Continue to Instant Booking'}
+                    </span>
+                    {quickServices.length > 0 && <ArrowRight className="h-4 w-4" />}
                   </button>
 
                   {/* Stats Footer */}
                   <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 dark:border-white/8 text-center">
                     <div>
-                      <p className="text-sm font-black text-slate-900 dark:text-white">20+</p>
-                      <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Trades</p>
+                      <p className="text-sm font-black text-slate-900 dark:text-white">
+                        {servicesLoading ? '—' : liveServices.length}
+                      </p>
+                      <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Services</p>
                     </div>
                     <div>
                       <p className="text-sm font-black text-emerald-600 dark:text-emerald-400">30 Min</p>
@@ -352,24 +567,109 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Service Areas Strip */}
-          <div className="mt-8 sm:mt-12 w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/80 dark:bg-[#161b22]/80 px-4 py-3 backdrop-blur">
+          {/* Live Active Areas Strip (from approved providers in MongoDB) */}
+          <div className="mt-8 sm:mt-12 w-full max-w-full min-w-0 overflow-hidden rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white/85 dark:bg-[#161b22]/85 px-4 py-3 backdrop-blur">
             <div className="flex min-w-0 flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4">
               <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-white shrink-0">
                 <MapPin className="h-4 w-4 text-[#ff8a3d]" />
                 <span>Active Areas:</span>
               </div>
               <div className="flex w-full max-w-full min-w-0 items-center gap-2 overflow-x-auto pb-0.5 no-scrollbar sm:pb-0 sm:flex-wrap">
-                {serviceAreas.map((area) => (
-                  <span
-                    key={area}
-                    className="shrink-0 rounded-full bg-slate-100 dark:bg-white/8 px-3 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200"
-                  >
-                    {area}
+                {areasLoading ? (
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 inline-flex items-center gap-1.5">
+                    <Loader2 className="h-3 w-3 animate-spin" /> Loading live provider areas...
                   </span>
-                ))}
+                ) : activeAreas.length === 0 ? (
+                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    Active areas appear automatically once verified providers add their locations.
+                  </span>
+                ) : (
+                  activeAreas.map((area) => {
+                    const isSelected = selectedArea?.name.toLowerCase() === area.name.toLowerCase();
+                    return (
+                      <button
+                        key={area.name}
+                        type="button"
+                        onClick={() => setSelectedAreaName(isSelected ? null : area.name)}
+                        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold border transition ${
+                          isSelected
+                            ? 'border-[#0f62c9] bg-[#0f62c9] text-white shadow-sm'
+                            : 'border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/8 text-slate-700 dark:text-slate-200 hover:border-[#0f62c9] hover:text-[#0f62c9] dark:hover:text-[#60a5fa]'
+                        }`}
+                      >
+                        <span>{area.name}</span>
+                        <span className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
+                          isSelected
+                            ? 'bg-white/20 text-white'
+                            : 'bg-white dark:bg-white/10 text-slate-600 dark:text-slate-300'
+                        }`}>
+                          {area.providerCount}
+                        </span>
+                      </button>
+                    );
+                  })
+                )}
               </div>
             </div>
+
+            {/* Expandable Services Available in Selected Area */}
+            {selectedArea && (
+              <div className="mt-3 pt-3 border-t border-slate-200/80 dark:border-white/10 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
+                      Available Services in {selectedArea.name}
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {selectedArea.providerCount} verified provider{selectedArea.providerCount === 1 ? '' : 's'}
+                      {selectedArea.onlineCount > 0 ? ` · ${selectedArea.onlineCount} online now` : ''}
+                      {' '}· {selectedArea.serviceCount} service{selectedArea.serviceCount === 1 ? '' : 's'} available
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedAreaName(null)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-white/15 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10"
+                  >
+                    <X className="h-3 w-3" /> Close
+                  </button>
+                </div>
+
+                {selectedArea.services.length === 0 ? (
+                  <p className="rounded-xl bg-slate-50 dark:bg-white/[0.04] px-3.5 py-3 text-xs text-slate-600 dark:text-slate-300">
+                    No services are currently available in {selectedArea.name}. Please try another area or call support.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {selectedArea.services.map((svc) => (
+                      <Link
+                        key={svc.id}
+                        href={`/booking?service=${encodeURIComponent(svc.id)}&city=${encodeURIComponent(selectedArea.name)}`}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#0f1419] p-3 hover:border-[#0f62c9] dark:hover:border-[#4f9cff] transition"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-500/15 text-lg">
+                            {svc.icon}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                              {svc.name}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                              {svc.category}
+                              {svc.price ? ` · From ₹${svc.price}` : ''}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="shrink-0 text-[11px] font-extrabold text-[#0f62c9] dark:text-[#60a5fa] whitespace-nowrap">
+                          Book →
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -619,7 +919,12 @@ export default function HomePage() {
                 <p className="text-4xl sm:text-5xl font-black tracking-tight leading-none">₹0</p>
                 <h3 className="text-base font-black">Advance Payment</h3>
                 <p className="text-xs text-blue-50/90 leading-relaxed">
-                  Clear rates from <strong>₹{MIN_SERVICE_PRICE}</strong>. Pay via Cash or UPI only after you&apos;re satisfied with the completed job.
+                  {minLivePrice > 0 && Number.isFinite(minLivePrice) ? (
+                    <>Clear rates from <strong>₹{minLivePrice}</strong>. </>
+                  ) : (
+                    <>Clear upfront rates. </>
+                  )}
+                  Pay via Cash or UPI only after you&apos;re satisfied with the completed job.
                 </p>
               </div>
             </div>
