@@ -12,6 +12,7 @@ import {
   UsersRound,
   ShieldCheck,
   Headphones,
+  House,
   CircleAlert,
   LogOut,
   Menu,
@@ -34,6 +35,7 @@ const NAV_ITEMS = [
   { href: '/admin/contacts', label: 'Contacts', icon: Headphones },
   { href: '/admin/complaints', label: 'Complaints', icon: CircleAlert },
   { href: '/admin/settings', label: 'My Profile', icon: UserCog },
+  { href: '/', label: 'Home Page', icon: House, exact: true },
 ];
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -121,6 +123,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            <Link
+              href="/"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition"
+              title="Open QuickServices Home Page"
+            >
+              <House className="h-3.5 w-3.5" />
+              <span>Home</span>
+            </Link>
             <ThemeToggle />
             <InstallAppButton variant="mobile-icon" className="hidden sm:inline-flex" />
             <Link href="/admin/settings" className="flex items-center gap-2.5 rounded-full transition hover:opacity-80 pl-0.5" title="Edit profile & photo">
@@ -193,7 +203,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         )}
 
         {/* Main Content Area */}
-        <main className="flex-1 min-w-0 overflow-x-clip overflow-y-auto">{children}</main>
+        <main className="flex-1 min-w-0 overflow-x-clip overflow-y-auto pb-24 md:pb-0">{children}</main>
       </div>
     </div>
   );

@@ -24,9 +24,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const checkAuth = useAuthStore((state) => state.checkAuth);
   const refreshUser = useAuthStore((state) => state.refreshUser);
-  // /dashboard has its own header + sidebar, so hide the public chrome there
+  // /dashboard and /admin have their own headers + sidebars, so hide the public chrome there
   const hideChrome = pathname
-    ? authRoutes.has(pathname) || pathname.startsWith('/dashboard')
+    ? authRoutes.has(pathname) || pathname.startsWith('/dashboard') || pathname.startsWith('/admin')
     : false;
   // Floating quick-contact shows only on public marketing pages
   const showFloatingContact = Boolean(pathname) && !hideChrome && !pathname!.startsWith('/admin');

@@ -19,7 +19,6 @@ import {
   Eye,
   EyeOff,
   FileCheck2,
-  FileText,
   Globe,
   IndianRupee,
   MapPin,
@@ -46,7 +45,7 @@ import Breadcrumbs from '@/components/Breadcrumbs';
 import { usePwa } from '@/components/PwaProvider';
 
 const REGISTRATION_FEE_INR = 100;
-const DRAFT_KEY = 'qs_provider_reg_draft_v2';
+const DRAFT_KEY = 'qs_provider_reg_draft_v3';
 const SUPPORT_PHONE = '919682645127';
 const SUPPORT_PHONE_DISPLAY = '+91 96826 45127';
 
@@ -117,7 +116,7 @@ const LANGUAGE_OPTIONS = ['Kashmiri', 'Urdu', 'Hindi', 'English', 'Pahari', 'Dog
 const HOUR_PRESETS = ['08:00 AM - 08:00 PM', '09:00 AM - 06:00 PM', '07:00 AM - 10:00 PM', '24×7 Flexible'];
 const PRICE_PRESETS = [299, 399, 499, 699, 999];
 
-type PaymentMethod = 'upi' | 'bank_transfer' | 'pay_at_verification';
+type PaymentMethod = 'upi' | 'bank_transfer';
 
 interface SubmittedReceipt {
   providerId: string;
@@ -141,21 +140,21 @@ const INITIAL_FORM = {
   whatsappNumber: '',
   sameAsPhone: true,
   profilePicture: '',
-  languages: ['Kashmiri', 'Urdu', 'Hindi'] as string[],
+  languages: [] as string[],
   description: '',
 
-  category: 'Plumbing',
-  services: ['plumber'] as string[],
-  experience: 3,
-  qualifications: 'Certified Professional Technician',
+  category: '',
+  services: [] as string[],
+  experience: '',
+  qualifications: '',
   skills: '',
-  pricePerHour: 499,
-  pricingDetails: '₹499 base inspection visit fee. Spare parts extra at actuals.',
-  workingDays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as string[],
-  workingHours: '08:00 AM - 08:00 PM',
+  pricePerHour: '',
+  pricingDetails: '',
+  workingDays: [] as string[],
+  workingHours: '',
   emergencyAvailable: false,
-  city: 'Handwara',
-  serviceArea: 'Srinagar, Handwara, Kupwara & Baramulla',
+  city: '',
+  serviceArea: '',
   address: '',
   portfolioLinks: '',
   identityDocument: '',
@@ -199,9 +198,13 @@ export default function ProviderRegisterPage() {
         if (!raw) return;
         const parsed = JSON.parse(raw) as Partial<typeof INITIAL_FORM>;
         if (!parsed || typeof parsed !== 'object') return;
+        const safeMethod: PaymentMethod = parsed.paymentMethod === 'bank_transfer' ? 'bank_transfer' : 'upi';
         setForm((prev) => ({
           ...prev,
           ...parsed,
+          experience: parsed.experience !== undefined && parsed.experience !== null ? String(parsed.experience) : '',
+          pricePerHour: parsed.pricePerHour !== undefined && parsed.pricePerHour !== null ? String(parsed.pricePerHour) : '',
+          paymentMethod: safeMethod,
           password: '',
           identityDocData: '',
           paymentScreenshot: '',
@@ -432,19 +435,18 @@ export default function ProviderRegisterPage() {
   const validateStep2 = (): string => {
     if (!form.category.trim()) return 'Please select or enter your primary trade category.';
     if (form.services.length === 0) return 'Please select at least one service you provide.';
+    if (form.experience === '' || Number(form.experience) < 1) return 'Please enter your years of experience (at least 1).';
     if (!form.city.trim()) return 'Please enter your base city or town.';
     if (form.workingDays.length === 0) return 'Please select at least one working day.';
-    if (Number(form.pricePerHour) < 100) return 'Starting visit price must be at least ₹100.';
+    if (form.pricePerHour === '' || Number(form.pricePerHour) < 100) return 'Starting visit price must be at least ₹100.';
     return '';
   };
 
   const validateStep3 = (): string => {
     if (!isOnline) return 'You are currently offline. Please reconnect to submit your registration.';
-    if (form.paymentMethod === 'upi' || form.paymentMethod === 'bank_transfer') {
-      const cleanUtr = form.utr.trim().replace(/[^a-zA-Z0-9-]/g, '');
-      if (cleanUtr.length < 8 && !form.paymentScreenshot) {
-        return 'Please enter a valid 12-digit UTR / transaction reference (min 8 chars) OR upload the ₹100 payment screenshot.';
-      }
+    const cleanUtr = form.utr.trim().replace(/[^a-zA-Z0-9-]/g, '');
+    if (cleanUtr.length < 8 && !form.paymentScreenshot) {
+      return 'Please complete the ₹100 payment and enter your UTR / transaction reference (min 8 chars) OR upload the payment screenshot.';
     }
     if (!form.agreedTerms) return 'Please confirm that your details are accurate and accept the Terms & Privacy Policy.';
     return '';
@@ -571,24 +573,21 @@ export default function ProviderRegisterPage() {
         whatsappNumber: cleanWhatsApp,
         category: form.category.trim(),
         services: form.services,
-        experience: Number(form.experience) || 1,
-        qualifications: form.qualifications.trim() || 'Verified Professional Technician',
+        experience: Number(form.experience),
+        qualifications: form.qualifications.trim(),
         skills: skillsArray,
-        languages: form.languages.length > 0 ? form.languages : ['Urdu', 'Hindi'],
+        languages: form.languages,
         emergencyAvailable: form.emergencyAvailable,
-        serviceArea: form.serviceArea.trim() || `${form.city.trim()} & nearby areas`,
+        serviceArea: form.serviceArea.trim() || form.city.trim(),
         address: form.address.trim() || form.city.trim(),
         city: form.city.trim(),
-        pricePerHour: Number(form.pricePerHour) || 499,
-        pricingDetails:
-          form.pricingDetails.trim() || `₹${Number(form.pricePerHour) || 499} base inspection visit fee.`,
+        pricePerHour: Number(form.pricePerHour),
+        pricingDetails: form.pricingDetails.trim(),
         availability: {
           days: form.workingDays,
-          hours: form.workingHours.trim() || '08:00 AM - 08:00 PM',
+          hours: form.workingHours.trim(),
         },
-        description:
-          form.description.trim() ||
-          'Experienced local specialist offering reliable doorstep service with clear pricing.',
+        description: form.description.trim(),
         profilePicture: form.profilePicture || '',
         portfolio: portfolioList,
         documents,
@@ -596,9 +595,9 @@ export default function ProviderRegisterPage() {
           amount: REGISTRATION_FEE_INR,
           currency: 'INR',
           method: form.paymentMethod,
-          utr: form.paymentMethod === 'pay_at_verification' ? '' : form.utr.trim(),
-          payerName: form.paymentMethod === 'pay_at_verification' ? '' : form.payerName.trim() || form.name.trim(),
-          screenshot: form.paymentMethod === 'pay_at_verification' ? '' : form.paymentScreenshot,
+          utr: form.utr.trim(),
+          payerName: form.payerName.trim() || form.name.trim(),
+          screenshot: form.paymentScreenshot,
         },
       };
 
@@ -626,9 +625,7 @@ export default function ProviderRegisterPage() {
           amount: data.provider?.registrationPayment?.amount ?? REGISTRATION_FEE_INR,
           method: (data.provider?.registrationPayment?.method as PaymentMethod) || form.paymentMethod,
           utr: data.provider?.registrationPayment?.utr || form.utr.trim(),
-          status:
-            data.provider?.registrationPayment?.status ||
-            (form.paymentMethod === 'pay_at_verification' ? 'pay_later' : 'pending_verification'),
+          status: data.provider?.registrationPayment?.status || 'pending_verification',
           submittedAt: data.provider?.registrationPayment?.submittedAt || new Date().toISOString(),
         });
         toast.success('Registration submitted successfully!');
@@ -686,7 +683,7 @@ export default function ProviderRegisterPage() {
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 truncate mt-0.5">
               <MapPin className="h-3 w-3 shrink-0" />
-              <span className="truncate">{form.city || 'Kashmir'}</span>
+              <span className="truncate">{form.city || 'Your City'}</span>
             </p>
           </div>
         </div>
@@ -698,11 +695,11 @@ export default function ProviderRegisterPage() {
 
         <div className="grid grid-cols-3 gap-2 rounded-2xl bg-slate-50 dark:bg-white/[0.04] border border-slate-100 dark:border-white/8 p-2.5 text-center">
           <div className="min-w-0">
-            <p className="text-xs font-black text-slate-900 dark:text-white">{form.experience || 1} yrs</p>
+            <p className="text-xs font-black text-slate-900 dark:text-white">{form.experience ? `${form.experience} yrs` : '—'}</p>
             <p className="text-[10px] text-slate-500 dark:text-slate-400">Experience</p>
           </div>
           <div className="min-w-0 border-x border-slate-200 dark:border-white/10">
-            <p className="text-xs font-black text-emerald-600 dark:text-emerald-400">₹{form.pricePerHour || 499}</p>
+            <p className="text-xs font-black text-emerald-600 dark:text-emerald-400">{form.pricePerHour ? `₹${form.pricePerHour}` : '—'}</p>
             <p className="text-[10px] text-slate-500 dark:text-slate-400">Starting</p>
           </div>
           <div className="min-w-0">
@@ -741,7 +738,7 @@ export default function ProviderRegisterPage() {
             <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400 shrink-0">
               <Clock3 className="h-3.5 w-3.5" /> Hours
             </span>
-            <span className="font-bold truncate">{form.workingHours || '08:00 AM - 08:00 PM'}</span>
+            <span className="font-bold truncate">{form.workingHours || 'Not set'}</span>
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400 shrink-0">
@@ -775,13 +772,9 @@ export default function ProviderRegisterPage() {
   // ======================== SUBMISSION RECEIPT SCREEN ========================
   if (receipt) {
     const methodLabel =
-      receipt.method === 'upi'
-        ? 'UPI Transfer'
-        : receipt.method === 'bank_transfer'
-          ? 'Bank Transfer (IMPS/NEFT)'
-          : 'Pay ₹100 at Verification Call';
+      receipt.method === 'bank_transfer' ? 'Bank Transfer (IMPS/NEFT)' : 'UPI Transfer';
     const verifyMsg = encodeURIComponent(
-      `Hi QuickServices Admin, I just submitted my Provider Registration!\nApplication ID: ${receipt.providerId}\nName: ${receipt.name}\nPhone: ${receipt.phone}\nFee: ₹${receipt.amount} (${methodLabel})\nUTR / Ref: ${receipt.utr || 'Will pay during verification'}\nPlease verify & approve my account.`
+      `Hi QuickServices Admin, I just submitted my Provider Registration!\nApplication ID: ${receipt.providerId}\nName: ${receipt.name}\nPhone: ${receipt.phone}\nFee: ₹${receipt.amount} (${methodLabel})\nUTR / Ref: ${receipt.utr || 'Screenshot attached'}\nPlease verify & approve my account.`
     );
 
     return (
@@ -810,14 +803,8 @@ export default function ProviderRegisterPage() {
                   <span className="font-black uppercase tracking-wider text-[11px] text-slate-500 dark:text-slate-400">
                     Registration Receipt
                   </span>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase ${
-                      receipt.status === 'pay_later'
-                        ? 'bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300'
-                        : 'bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300'
-                    }`}
-                  >
-                    {receipt.status === 'pay_later' ? 'Pay at Verification' : 'Pending Payment Verification'}
+                  <span className="rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase bg-blue-100 dark:bg-blue-500/20 text-blue-800 dark:text-blue-300">
+                    Pending Payment Verification
                   </span>
                 </div>
                 <div className="flex justify-between gap-3">
@@ -1466,8 +1453,9 @@ export default function ProviderRegisterPage() {
                       type="number"
                       min={1}
                       max={50}
+                      placeholder="e.g. 3"
                       value={form.experience}
-                      onChange={(e) => setForm((prev) => ({ ...prev, experience: Number(e.target.value) }))}
+                      onChange={(e) => setForm((prev) => ({ ...prev, experience: e.target.value }))}
                       className="w-full rounded-2xl border border-slate-200 dark:border-white/12 bg-slate-50 dark:bg-[#0d1117] px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-[#0f62c9] focus:outline-none"
                     />
                   </div>
@@ -1512,12 +1500,12 @@ export default function ProviderRegisterPage() {
                           onClick={() =>
                             setForm((prev) => ({
                               ...prev,
-                              pricePerHour: price,
+                              pricePerHour: String(price),
                               pricingDetails: `₹${price} base inspection visit fee. Spare parts extra at actuals.`,
                             }))
                           }
                           className={`rounded-full px-2.5 py-1 text-[11px] font-bold border transition ${
-                            Number(form.pricePerHour) === price
+                            form.pricePerHour !== '' && Number(form.pricePerHour) === price
                               ? 'border-emerald-500 bg-emerald-500 text-white'
                               : 'border-slate-200 dark:border-white/12 bg-white dark:bg-[#0d1117] text-slate-600 dark:text-slate-300'
                           }`}
@@ -1532,8 +1520,9 @@ export default function ProviderRegisterPage() {
                     <input
                       type="number"
                       min={100}
+                      placeholder="e.g. 499"
                       value={form.pricePerHour}
-                      onChange={(e) => setForm((prev) => ({ ...prev, pricePerHour: Number(e.target.value) }))}
+                      onChange={(e) => setForm((prev) => ({ ...prev, pricePerHour: e.target.value }))}
                       className="rounded-xl border border-slate-200 dark:border-white/12 bg-white dark:bg-[#0d1117] px-3.5 py-2.5 text-sm font-mono font-bold text-slate-900 dark:text-white focus:border-[#0f62c9] focus:outline-none"
                     />
                     <input
@@ -1751,28 +1740,30 @@ export default function ProviderRegisterPage() {
                     <span className="font-black uppercase tracking-wider text-[11px] text-slate-500 dark:text-slate-400">
                       Application Summary
                     </span>
-                    <div className="flex items-center gap-3">
-                      <button type="button" onClick={() => setStep(1)} className="font-bold text-[#0f62c9] dark:text-[#60a5fa] hover:underline">
-                        Edit Step 1
+                    <div className="flex items-center gap-3 shrink-0">
+                      <button type="button" onClick={() => setStep(1)} className="font-bold whitespace-nowrap text-[#0f62c9] dark:text-[#60a5fa] hover:underline">
+                        Edit 1
                       </button>
-                      <button type="button" onClick={() => setStep(2)} className="font-bold text-[#ea580c] dark:text-[#ff9f5a] hover:underline">
-                        Edit Step 2
+                      <button type="button" onClick={() => setStep(2)} className="font-bold whitespace-nowrap text-[#ea580c] dark:text-[#ff9f5a] hover:underline">
+                        Edit 2
                       </button>
                     </div>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-slate-700 dark:text-slate-200">
                     <div className="min-w-0">
                       <p className="text-[10px] text-slate-400 uppercase font-bold">Provider</p>
-                      <p className="font-bold truncate">{form.name} · {form.phone}</p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{form.email}</p>
+                      <p className="font-bold truncate">{[form.name.trim(), form.phone.trim()].filter(Boolean).join(' · ') || '—'}</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{form.email.trim() || '—'}</p>
                     </div>
                     <div className="min-w-0">
                       <p className="text-[10px] text-slate-400 uppercase font-bold">Trade &amp; Rate</p>
                       <p className="font-bold truncate">
-                        {form.category} · ₹{form.pricePerHour} ({form.experience} yrs)
+                        {form.category.trim() || '—'}
+                        {form.pricePerHour ? ` · ₹${form.pricePerHour}` : ''}
+                        {form.experience ? ` (${form.experience} yrs)` : ''}
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                        {form.city} · {form.services.length} service(s)
+                        {form.city.trim() || '—'} · {form.services.length} service(s)
                       </p>
                     </div>
                   </div>
@@ -1807,17 +1798,35 @@ export default function ProviderRegisterPage() {
                   </div>
                 </div>
 
+                {/* How Payment Works Mini Guide */}
+                <div className="grid grid-cols-3 gap-2 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.03] p-3 text-center text-[11px]">
+                  <div>
+                    <span className="mx-auto flex h-6 w-6 items-center justify-center rounded-full bg-[#0f62c9] text-[10px] font-black text-white">1</span>
+                    <p className="mt-1.5 font-bold text-slate-900 dark:text-white leading-tight">Pay ₹{REGISTRATION_FEE_INR}</p>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">UPI or Bank</p>
+                  </div>
+                  <div className="border-x border-slate-200 dark:border-white/10 px-1">
+                    <span className="mx-auto flex h-6 w-6 items-center justify-center rounded-full bg-[#ea580c] text-[10px] font-black text-white">2</span>
+                    <p className="mt-1.5 font-bold text-slate-900 dark:text-white leading-tight">Add Proof</p>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">UTR or Screenshot</p>
+                  </div>
+                  <div>
+                    <span className="mx-auto flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-[10px] font-black text-white">3</span>
+                    <p className="mt-1.5 font-bold text-slate-900 dark:text-white leading-tight">Get Verified</p>
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">Admin approval</p>
+                  </div>
+                </div>
+
                 {/* Payment Method Selector */}
                 <div className="space-y-3">
                   <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
                     Choose Payment Method <span className="text-rose-500">*</span>
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {(
                       [
-                        { id: 'upi', label: 'UPI App / QR', desc: 'GPay, PhonePe, Paytm', icon: Smartphone },
-                        { id: 'bank_transfer', label: 'Bank Transfer', desc: 'IMPS / NEFT transfer', icon: Building2 },
-                        { id: 'pay_at_verification', label: 'Pay Later', desc: 'At verification call', icon: Phone },
+                        { id: 'upi', label: 'UPI App / QR', desc: 'GPay, PhonePe, Paytm, BHIM', icon: Smartphone },
+                        { id: 'bank_transfer', label: 'Bank Transfer', desc: 'IMPS / NEFT bank deposit', icon: Building2 },
                       ] as const
                     ).map(({ id, label, desc, icon: Icon }) => {
                       const active = form.paymentMethod === id;
@@ -1826,25 +1835,30 @@ export default function ProviderRegisterPage() {
                           key={id}
                           type="button"
                           onClick={() => setForm((prev) => ({ ...prev, paymentMethod: id }))}
-                          className={`flex min-w-0 items-start gap-2.5 rounded-2xl border p-3 text-left transition ${
+                          className={`flex min-w-0 items-center gap-3 rounded-2xl border p-3.5 text-left transition ${
                             active
                               ? 'border-[#0f62c9] bg-blue-50/90 dark:bg-blue-500/18 dark:border-[#4f9cff] ring-2 ring-[#0f62c9]/15'
-                              : 'border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-white/[0.03] hover:border-slate-300'
+                              : 'border-slate-200 dark:border-white/10 bg-slate-50/60 dark:bg-white/[0.03] hover:border-slate-300 dark:hover:border-white/20'
                           }`}
                         >
                           <span
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
                               active
-                                ? 'bg-[#0f62c9] text-white'
+                                ? 'bg-[#0f62c9] text-white shadow-sm'
                                 : 'bg-slate-200 dark:bg-white/10 text-slate-600 dark:text-slate-300'
                             }`}
                           >
-                            <Icon className="h-4 w-4" />
+                            <Icon className="h-4.5 w-4.5" />
                           </span>
-                          <div className="min-w-0">
-                            <p className="text-xs font-black text-slate-900 dark:text-white leading-tight">{label}</p>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-xs sm:text-sm font-black text-slate-900 dark:text-white leading-tight">{label}</p>
                             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{desc}</p>
                           </div>
+                          {active && (
+                            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0f62c9] text-white">
+                              <Check className="h-3 w-3" />
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -2077,31 +2091,45 @@ export default function ProviderRegisterPage() {
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-[#0d1117] border border-slate-300 dark:border-white/15 px-3.5 py-2 text-xs font-bold text-slate-800 dark:text-slate-100">
-                        <Upload className="h-3.5 w-3.5 text-[#0f62c9] dark:text-[#60a5fa]" />
-                        <span>Upload Transfer Receipt</span>
-                        <input type="file" accept="image/*" className="hidden" onChange={handlePaymentScreenshotUpload} />
-                      </label>
-                      {form.paymentScreenshotName && (
-                        <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 truncate max-w-[180px]">
-                          ✓ {form.paymentScreenshotName}
-                        </span>
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <label className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-white dark:bg-[#0d1117] border border-slate-300 dark:border-white/15 px-3.5 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 hover:border-[#0f62c9]">
+                          <Upload className="h-3.5 w-3.5 text-[#0f62c9] dark:text-[#60a5fa]" />
+                          <span>Upload Transfer Receipt</span>
+                          <input type="file" accept="image/*" className="hidden" onChange={handlePaymentScreenshotUpload} />
+                        </label>
+                        {form.paymentScreenshotName && (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                            <FileCheck2 className="h-4 w-4 shrink-0" />
+                            <span className="truncate max-w-[160px]">{form.paymentScreenshotName}</span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm((prev) => ({
+                                  ...prev,
+                                  paymentScreenshot: '',
+                                  paymentScreenshotName: '',
+                                }))
+                              }
+                              className="text-rose-500 hover:underline text-[11px]"
+                            >
+                              Remove
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                      {form.paymentScreenshot && (
+                        <div className="relative h-32 w-48 overflow-hidden rounded-xl border border-slate-200 dark:border-white/12 bg-white">
+                          <Image
+                            src={form.paymentScreenshot}
+                            alt="Transfer receipt preview"
+                            fill
+                            unoptimized
+                            className="object-contain"
+                          />
+                        </div>
                       )}
                     </div>
-                  </div>
-                )}
-
-                {/* Method C: Pay at Verification Call */}
-                {form.paymentMethod === 'pay_at_verification' && (
-                  <div className="rounded-2xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 p-4 space-y-2 text-xs text-emerald-900 dark:text-emerald-200">
-                    <p className="font-black flex items-center gap-1.5">
-                      <FileText className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                      Submit now, pay ₹{REGISTRATION_FEE_INR} during verification
-                    </p>
-                    <p className="leading-relaxed opacity-90">
-                      Our admin team will call you on <strong>{form.phone || 'your registered number'}</strong> to confirm your documents and share the official ₹{REGISTRATION_FEE_INR} payment option before activating your profile.
-                    </p>
                   </div>
                 )}
 
@@ -2173,9 +2201,7 @@ export default function ProviderRegisterPage() {
                   <span>
                     {loading
                       ? 'Submitting Registration...'
-                      : form.paymentMethod === 'pay_at_verification'
-                        ? 'Submit Application (Pay Later)'
-                        : `Submit & Verify ₹${REGISTRATION_FEE_INR} Fee`}
+                      : `Submit & Verify ₹${REGISTRATION_FEE_INR} Fee`}
                   </span>
                   <ArrowRight className="h-4 w-4 shrink-0" />
                 </button>
