@@ -631,6 +631,51 @@ exports.rejectProvider = async (req, res) => {
     }
 };
 
+// ===================== ADMIN: VERIFY PROVIDER REGISTRATION PAYMENT =====================
+exports.verifyProviderPayment = async (req, res) => {
+    try {
+        const { providerId } = req.params;
+        const { status, notes } = req.body || {};
+
+        const allowedStatuses = ['pending_verification', 'paid_verified', 'pay_later', 'rejected'];
+        if (!allowedStatuses.includes(status)) {
+            return res.status(400).json({ success: false, message: 'Invalid payment status' });
+        }
+
+        const provider = await Provider.findById(providerId);
+        if (!provider) {
+            return res.status(404).json({ success: false, message: 'Provider not found' });
+        }
+
+        const existingPayment = provider.registrationPayment?.toObject
+            ? provider.registrationPayment.toObject()
+            : (provider.registrationPayment || {});
+
+        provider.registrationPayment = {
+            ...existingPayment,
+            amount: 100,
+            currency: 'INR',
+            status,
+            notes: typeof notes === 'string' ? notes.trim().slice(0, 300) : (existingPayment.notes || ''),
+            verifiedAt: status === 'paid_verified' ? new Date() : existingPayment.verifiedAt
+        };
+        await provider.save();
+
+        res.json({
+            success: true,
+            message: status === 'paid_verified'
+                ? '₹100 registration fee verified successfully!'
+                : status === 'rejected'
+                    ? 'Registration payment marked as rejected.'
+                    : 'Payment status updated.',
+            provider
+        });
+    } catch (error) {
+        console.error(error);
+        res.status(500).json({ success: false, message: error.message });
+    }
+};
+
 // ===================== ADMIN: DELETE PROVIDER =====================
 exports.deleteProvider = async (req, res) => {
     try {

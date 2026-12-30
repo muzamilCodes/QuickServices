@@ -125,6 +125,34 @@ const providerSchema = new mongoose.Schema({
     pricePerHour: {
         type: Number,
         default: 499
+    },
+    languages: {
+        type: [String],
+        default: ['Urdu', 'Hindi', 'Kashmiri']
+    },
+    emergencyAvailable: {
+        type: Boolean,
+        default: false
+    },
+    registrationPayment: {
+        amount: { type: Number, default: 100 },
+        currency: { type: String, default: 'INR' },
+        method: {
+            type: String,
+            enum: ['upi', 'bank_transfer', 'pay_at_verification'],
+            default: 'pay_at_verification'
+        },
+        utr: { type: String, default: '' },
+        payerName: { type: String, default: '' },
+        screenshot: { type: String, default: '' },
+        status: {
+            type: String,
+            enum: ['pending_verification', 'paid_verified', 'pay_later', 'rejected'],
+            default: 'pay_later'
+        },
+        submittedAt: Date,
+        verifiedAt: Date,
+        notes: { type: String, default: '' }
     }
 }, { timestamps: true });
 

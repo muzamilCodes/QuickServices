@@ -68,12 +68,59 @@ exports.registerProvider = async (req, res) => {
             description,
             profilePicture,
             portfolio = [],
-            documents = []
+            documents = [],
+            languages = [],
+            emergencyAvailable = false,
+            registrationPayment = {}
         } = req.body;
 
         if (!name || !email || !password || !phone) {
             return res.status(400).json({ success: false, message: 'Name, email, password, and phone are required.' });
         }
+
+        // Validate & normalize ₹100 one-time registration fee payment (amount is ALWAYS enforced server-side)
+        const PROVIDER_REGISTRATION_FEE_INR = 100;
+        const allowedPaymentMethods = ['upi', 'bank_transfer', 'pay_at_verification'];
+        const rawMethod = typeof registrationPayment?.method === 'string'
+            ? registrationPayment.method.trim().toLowerCase()
+            : 'pay_at_verification';
+        const paymentMethod = allowedPaymentMethods.includes(rawMethod) ? rawMethod : 'pay_at_verification';
+        const paymentUtr = typeof registrationPayment?.utr === 'string'
+            ? registrationPayment.utr.trim().replace(/[^a-zA-Z0-9-]/g, '').slice(0, 40)
+            : '';
+        const payerName = typeof registrationPayment?.payerName === 'string'
+            ? registrationPayment.payerName.trim().slice(0, 100)
+            : '';
+        const paymentScreenshot = typeof registrationPayment?.screenshot === 'string'
+            ? registrationPayment.screenshot.trim()
+            : '';
+
+        if (paymentScreenshot && paymentScreenshot.length > 7 * 1024 * 1024) {
+            return res.status(400).json({
+                success: false,
+                message: 'Payment screenshot is too large. Please upload an image smaller than 5MB.'
+            });
+        }
+
+        if ((paymentMethod === 'upi' || paymentMethod === 'bank_transfer') && paymentUtr.length < 8 && !paymentScreenshot) {
+            return res.status(400).json({
+                success: false,
+                message: 'Please enter a valid UTR / transaction reference number (min 8 characters) or upload the ₹100 payment screenshot.'
+            });
+        }
+
+        const sanitizedPayment = {
+            amount: PROVIDER_REGISTRATION_FEE_INR,
+            currency: 'INR',
+            method: paymentMethod,
+            utr: paymentMethod === 'pay_at_verification' ? '' : paymentUtr,
+            payerName: paymentMethod === 'pay_at_verification' ? '' : payerName,
+            screenshot: paymentMethod === 'pay_at_verification' ? '' : paymentScreenshot,
+            // Never trust client-claimed "paid" — admin verifies all ₹100 payments manually.
+            status: paymentMethod === 'pay_at_verification' ? 'pay_later' : 'pending_verification',
+            submittedAt: new Date(),
+            notes: ''
+        };
 
         // 8-character multi-type strong password validator (A / a / 1 / @)
         const hasMinLen = password.length >= 8;
@@ -122,6 +169,11 @@ exports.registerProvider = async (req, res) => {
         // Clean services array if comma separated string
         let serviceList = Array.isArray(services) ? services : (services ? services.split(',').map(s => s.trim().toLowerCase()) : []);
         let skillList = Array.isArray(skills) ? skills : (skills ? skills.split(',').map(s => s.trim()) : []);
+        let languageList = Array.isArray(languages)
+            ? languages.map(l => String(l).trim()).filter(Boolean).slice(0, 10)
+            : (typeof languages === 'string' && languages.trim()
+                ? languages.split(',').map(l => l.trim()).filter(Boolean).slice(0, 10)
+                : ['Urdu', 'Hindi', 'Kashmiri']);
 
         if (provider) {
             // Update existing provider profile with newly submitted info
@@ -178,6 +230,9 @@ exports.registerProvider = async (req, res) => {
                 profilePicture: profilePicture || user.profilePic || '',
                 portfolio: Array.isArray(portfolio) ? portfolio : [],
                 documents: Array.isArray(documents) ? documents : [],
+                languages: languageList,
+                emergencyAvailable: Boolean(emergencyAvailable),
+                registrationPayment: sanitizedPayment,
                 isApproved: false, // Requires admin approval
                 isAvailable: true
             });
@@ -185,12 +240,22 @@ exports.registerProvider = async (req, res) => {
 
         return res.status(201).json({
             success: true,
-            message: 'Service Provider registration submitted successfully! Your profile is pending admin approval.',
+            message: paymentMethod === 'pay_at_verification'
+                ? 'Registration submitted! Our team will collect & verify the ₹100 fee during onboarding.'
+                : 'Registration & ₹100 payment details submitted! Your profile is pending admin verification.',
             provider: {
                 _id: provider._id,
                 name: provider.name,
                 category: provider.category,
-                isApproved: provider.isApproved
+                isApproved: provider.isApproved,
+                registrationPayment: {
+                    amount: provider.registrationPayment?.amount ?? PROVIDER_REGISTRATION_FEE_INR,
+                    currency: provider.registrationPayment?.currency ?? 'INR',
+                    method: provider.registrationPayment?.method ?? paymentMethod,
+                    utr: provider.registrationPayment?.utr ?? '',
+                    status: provider.registrationPayment?.status ?? sanitizedPayment.status,
+                    submittedAt: provider.registrationPayment?.submittedAt ?? sanitizedPayment.submittedAt
+                }
             }
         });
     } catch (error) {
